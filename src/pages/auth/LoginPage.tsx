@@ -106,7 +106,7 @@ export const LoginPage: React.FC = () => {
       <div
         style={{
           width: '100%',
-          maxWidth: '420px',
+          maxWidth: '350px',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
@@ -117,12 +117,12 @@ export const LoginPage: React.FC = () => {
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
           <div
             style={{
-              width: '88px',
-              height: '88px',
+              width: '130px',
+              height: '130px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              marginBottom: '12px',
+              marginBottom: '14px',
               boxSizing: 'border-box',
             }}
           >
@@ -136,17 +136,6 @@ export const LoginPage: React.FC = () => {
               }}
             />
           </div>
-          <h1
-            style={{
-              fontSize: '22px',
-              fontWeight: 800,
-              color: '#FFFFFF',
-              letterSpacing: '-0.01em',
-              margin: '0 0 4px 0',
-            }}
-          >
-            GeoMak
-          </h1>
           <span
             style={{
               fontSize: '11px',
@@ -171,15 +160,6 @@ export const LoginPage: React.FC = () => {
             border: '1px solid rgba(255, 255, 255, 0.1)',
           }}
         >
-          <div style={{ marginBottom: '20px', textAlign: 'center' }}>
-            <h2 style={{ fontSize: '18px', fontWeight: 700, color: '#172B4D', margin: '0 0 4px 0' }}>
-              Administrator Sign In
-            </h2>
-            <p style={{ fontSize: '12px', color: '#64748B', margin: 0 }}>
-              Master Administrator credentials required
-            </p>
-          </div>
-
           {/* Error Alert Banner */}
           {errorMessage && (
             <div
