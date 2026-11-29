@@ -17,5 +17,7 @@ services:
           property: connectionString
       - key: ENVIRONMENT
         value: production
+      - key: JWT_SECRET_KEY
+        generateValue: true
       - key: CORS_ORIGINS
-        value: "*"
+        value: "https://pro-desk-geomak.onrender.com"

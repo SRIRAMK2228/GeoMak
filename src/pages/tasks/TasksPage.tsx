@@ -115,6 +115,12 @@ export const TasksPage: React.FC = () => {
   const [customTitle, setCustomTitle] = useState<string>('');
   const [isDone, setIsDone] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(null), 4000);
+  };
 
   const [employees, setEmployees] = useState<Employee[]>(() =>
     loadFromStorage<Employee[]>('prodesk_employees', [])
@@ -372,6 +378,7 @@ export const TasksPage: React.FC = () => {
       saveToStorage('prodesk_tasks', updated);
       window.dispatchEvent(new CustomEvent('prodesk_data_updated', { detail: { key: 'prodesk_tasks' } }));
       logActivity('Created', finalTitle, 'Task');
+      showToast('Succesfully create Task');
     }
 
     setIsAddModalOpen(false);
@@ -492,6 +499,32 @@ export const TasksPage: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      {toastMsg && (
+        <div
+          style={{
+            position: 'fixed',
+            top: '68px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 1100,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '10px 18px',
+            backgroundColor: '#ECFDF5',
+            border: '1px solid #10B981',
+            borderRadius: '8px',
+            color: '#16845B',
+            fontSize: '13px',
+            fontWeight: 600,
+            boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
+          }}
+        >
+          <CheckCircle2 size={16} />
+          <span>{toastMsg}</span>
+        </div>
+      )}
+
       {/* Header */}
       <div
         style={{
@@ -504,7 +537,7 @@ export const TasksPage: React.FC = () => {
       >
         <div>
           <h1 style={{ fontSize: '24px', fontWeight: 700, color: '#172B4D', margin: 0 }}>
-            Office Tasks Workflows
+            Tasks Workflows
           </h1>
         </div>
         <Button variant="primary" icon={<Plus size={16} />} onClick={handleOpenAdd}>

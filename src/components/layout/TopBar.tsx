@@ -253,6 +253,9 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, sidebarCollapsed, i
               <button
                 onClick={() => {
                   setShowUserMenu(false);
+                  try {
+                    sessionStorage.setItem('show_signout_toast', 'Sign Out');
+                  } catch {}
                   logout();
                   navigate('/login', { replace: true });
                 }}

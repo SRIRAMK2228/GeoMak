@@ -647,9 +647,19 @@ export const CalculatorPage: React.FC = () => {
   };
 
   const handleExportCSV = () => {
+    // Sanitize string cells against CSV Formula Injection (=, +, -, @, \t, \r)
+    const sanitizeCsvCell = (raw: string): string => {
+      const escaped = String(raw || '').replace(/"/g, '""');
+      const trimmedLeft = escaped.trimStart();
+      if (trimmedLeft && /^[=+\-@\t\r]/.test(trimmedLeft)) {
+        return `"'${escaped}"`;
+      }
+      return `"${escaped}"`;
+    };
+
     const headers = ['Description', 'Quantity', 'Unit Price (AED)', '5% VAT', 'Total (AED)'];
     const rows = items.map((i) => [
-      `"${i.description.replace(/"/g, '""')}"`,
+      sanitizeCsvCell(i.description),
       i.quantity,
       i.unitPrice.toFixed(2),
       i.applyVat ? 'Yes (5%)' : 'No',
@@ -661,15 +671,16 @@ export const CalculatorPage: React.FC = () => {
     rows.push(['VAT Total (5%)', '', '', '', '', totals.vatTotal.toFixed(2)]);
     rows.push(['Grand Total', '', '', '', '', totals.grandTotal.toFixed(2)]);
 
-    const csvContent =
-      'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const csvBody = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csvBody], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
+    link.setAttribute('href', url);
     link.setAttribute('download', `geomak_fee_calculation_${new Date().toISOString().split('T')[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
     showToast('Exported CSV file');
   };
 

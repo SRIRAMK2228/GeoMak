@@ -16,9 +16,8 @@ import { Card } from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import StatusBadge from '../../components/ui/StatusBadge';
-import { saveToStorage, logActivity } from '../../utils/storage';
-import { hashPasswordWithSalt } from '../../utils/security';
-import { api } from '../../services/api';
+import { logActivity } from '../../utils/storage';
+import { api, setStoredAuthToken } from '../../services/api';
 
 export const ProfilePage: React.FC = () => {
   const { user } = useAuth();
@@ -28,11 +27,13 @@ export const ProfilePage: React.FC = () => {
   const [username, setUsername] = useState(user?.username || '');
   const [email, setEmail] = useState(user?.email || '');
 
-  // 4. Password (Editable)
+  // 4. Password (Editable — Requires Current Password verification)
+  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
   // Password visibility toggles
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
@@ -61,13 +62,18 @@ export const ProfilePage: React.FC = () => {
     setSuccessMessage(null);
     setErrorMessage(null);
 
+    if (!currentPassword.trim()) {
+      setErrorMessage('Please enter your current password to verify your identity.');
+      return;
+    }
+
     if (!newPassword.trim()) {
       setErrorMessage('Please enter a new password to update.');
       return;
     }
 
-    if (newPassword.trim().length < 4) {
-      setErrorMessage('New password must be at least 4 characters long.');
+    if (newPassword.trim().length < 8) {
+      setErrorMessage('New password must be at least 8 characters long.');
       return;
     }
 
@@ -76,14 +82,17 @@ export const ProfilePage: React.FC = () => {
       return;
     }
 
-    const effectivePassword = newPassword.trim();
-    // Compute cryptographic salt and SHA-256 hash in the background
-    const hashedPassword = await hashPasswordWithSalt(effectivePassword);
+    const res = await api.changePassword(currentPassword.trim(), newPassword.trim());
+    if (!res.ok) {
+      setErrorMessage(res.error || 'Failed to update password. Please verify your current password.');
+      return;
+    }
 
-    // Update Master Administrator Password (both locally and in PostgreSQL)
-    saveToStorage('prodesk_admin_password', hashedPassword);
-    await api.updateSettings({ admin_password_hash: hashedPassword }).catch(() => {});
+    if (res.data?.accessToken) {
+      setStoredAuthToken(res.data.accessToken, res.data.expiresAt);
+    }
 
+    setCurrentPassword('');
     setNewPassword('');
     setConfirmPassword('');
     setSuccessMessage('Password updated successfully!');
@@ -255,9 +264,54 @@ export const ProfilePage: React.FC = () => {
       {/* 4. Password Card (Editable) */}
       <Card
         title="Change Password"
-        subtitle="Enter a new password below to update your login credentials."
+        subtitle="Verify your current password and enter a new password (minimum 8 characters) to update your login credentials."
       >
         <form onSubmit={handleUpdatePassword} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {/* Current Password Verification */}
+          <div>
+            <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
+              Current Password *
+            </label>
+            <div style={{ position: 'relative' }}>
+              <input
+                type={showCurrentPassword ? 'text' : 'password'}
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="Enter current password"
+                style={{
+                  width: '100%',
+                  padding: '8px 38px 8px 12px',
+                  borderRadius: '6px',
+                  border: '1px solid #CBD5E1',
+                  fontSize: '13px',
+                  backgroundColor: '#FFFFFF',
+                  color: '#1E293B',
+                  boxSizing: 'border-box',
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                title={showCurrentPassword ? 'Hide password' : 'Show password'}
+                style={{
+                  position: 'absolute',
+                  right: '10px',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  color: '#64748B',
+                  padding: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                }}
+              >
+                {showCurrentPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
+          </div>
+
           {/* Set New Password */}
           <div className="responsive-form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
             <div>

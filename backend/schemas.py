@@ -419,6 +419,16 @@ class AppSettingsPayload(BaseModel):
     settings: Dict[str, Any] = Field(default_factory=dict)
 
 
+class LoginRequest(BaseModel):
+    username: str = Field(..., min_length=1, max_length=150)
+    password: str = Field(..., min_length=1, max_length=256)
+
+
+class ChangePasswordRequest(BaseModel):
+    currentPassword: str = Field(..., min_length=1, max_length=256)
+    newPassword: str = Field(..., min_length=8, max_length=256)
+
+
 class BackupPayload(BaseModel):
     employees: List[EmployeeCreate] = Field(default_factory=list)
     visas: List[VisaCreate] = Field(default_factory=list)

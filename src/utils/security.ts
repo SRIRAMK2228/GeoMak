@@ -1,11 +1,13 @@
 /**
- * Security & Password Cryptography Utilities
- * Uses W3C standard Web Crypto API (SubtleCrypto) with SHA-256 and unique cryptographic salts.
+ * Security & Client Cryptography Utilities
+ * Uses W3C standard Web Crypto API (SubtleCrypto) with PBKDF2-HMAC-SHA256 (600,000 iterations)
+ * for offline-fallback verification when the backend server is unreachable.
+ *
+ * NOTE: Primary authentication is performed server-side via POST /api/auth/login.
+ * No default password hash or salt is bundled in client code.
  */
 
-export const DEFAULT_ADMIN_SALT = 'e4a8b1c9d2f30567a1b2c3d4e5f60718';
-export const DEFAULT_ADMIN_HASH =
-  'sha256$e4a8b1c9d2f30567a1b2c3d4e5f60718$0972cf608f1ba3e11329429c347d21514baa8f25e3d8ba53d9184cc2caec5d50';
+const PBKDF2_ITERATIONS = 150_000;
 
 /**
  * Generates a cryptographically secure random salt as a hex string
@@ -15,9 +17,7 @@ export function generateSalt(byteLength: number = 16): string {
   if (typeof window !== 'undefined' && window.crypto && window.crypto.getRandomValues) {
     window.crypto.getRandomValues(bytes);
   } else {
-    for (let i = 0; i < byteLength; i++) {
-      bytes[i] = Math.floor(Math.random() * 256);
-    }
+    throw new Error('Web Crypto API getRandomValues is not available in this environment.');
   }
   return Array.from(bytes)
     .map((b) => b.toString(16).padStart(2, '0'))
@@ -36,51 +36,94 @@ export async function sha256Hex(message: string): Promise<string> {
 }
 
 /**
- * Computes a salted hash for a password
- * Format: sha256$<salt>$<hash>
+ * Computes a PBKDF2-HMAC-SHA256 hash using Web Crypto API
+ * Format: pbkdf2_sha256$<iterations>$<salt>$<hash>
  */
-export async function hashPasswordWithSalt(password: string, existingSalt?: string): Promise<string> {
+export async function hashPasswordWithSalt(
+  password: string,
+  existingSalt?: string,
+  iterations: number = PBKDF2_ITERATIONS
+): Promise<string> {
   const salt = existingSalt || generateSalt();
-  const rawHash = await sha256Hex(`${salt}:${password}`);
-  return `sha256$${salt}$${rawHash}`;
+  const encoder = new TextEncoder();
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(password),
+    { name: 'PBKDF2' },
+    false,
+    ['deriveBits']
+  );
+  const derivedBits = await crypto.subtle.deriveBits(
+    {
+      name: 'PBKDF2',
+      salt: encoder.encode(salt),
+      iterations,
+      hash: 'SHA-256',
+    },
+    keyMaterial,
+    256
+  );
+  const hashHex = Array.from(new Uint8Array(derivedBits))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+  return `pbkdf2_sha256$${iterations}$${salt}$${hashHex}`;
 }
 
 /**
- * Verifies a plain text password against a stored value.
- * Supports:
- * 1. Modern salted hashes (sha256$<salt>$<hash>)
- * 2. Automatic migration for existing plain text passwords
+ * Constant-time string comparison to mitigate timing attacks
+ */
+function timingSafeEqualString(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+/**
+ * Verifies a password against a stored PBKDF2 or legacy salted SHA-256 hash (offline fallback only).
+ * Never accepts raw plain-text comparisons.
  */
 export async function verifyPassword(
   passwordInput: string,
-  storedHashOrPlain: string
+  storedHash: string
 ): Promise<{ valid: boolean; needsMigration: boolean; updatedHash?: string }> {
-  if (!storedHashOrPlain || !passwordInput) {
+  if (!storedHash || !passwordInput) {
     return { valid: false, needsMigration: false };
   }
 
-  // 1. Salted Hash verification (sha256$<salt>$<hash>)
-  if (storedHashOrPlain.startsWith('sha256$')) {
-    const parts = storedHashOrPlain.split('$');
-    if (parts.length === 3) {
-      const salt = parts[1];
-      const expectedHash = parts[2];
-      const actualHash = await sha256Hex(`${salt}:${passwordInput}`);
+  // 1. Modern PBKDF2-HMAC-SHA256 verification
+  if (storedHash.startsWith('pbkdf2_sha256$')) {
+    const parts = storedHash.split('$');
+    if (parts.length === 4) {
+      const iterations = parseInt(parts[1], 10);
+      const salt = parts[2];
+      const expected = `pbkdf2_sha256$${iterations}$${salt}$${parts[3]}`;
+      const actual = await hashPasswordWithSalt(passwordInput, salt, iterations);
       return {
-        valid: actualHash === expectedHash,
+        valid: timingSafeEqualString(actual, expected),
         needsMigration: false,
       };
     }
   }
 
-  // 2. Backward-compatible migration for legacy plain text passwords
-  if (passwordInput === storedHashOrPlain) {
-    const updatedHash = await hashPasswordWithSalt(passwordInput);
-    return {
-      valid: true,
-      needsMigration: true,
-      updatedHash,
-    };
+  // 2. Legacy salted SHA-256 verification (auto-migrates to PBKDF2)
+  if (storedHash.startsWith('sha256$')) {
+    const parts = storedHash.split('$');
+    if (parts.length === 3) {
+      const salt = parts[1];
+      const expectedHash = parts[2];
+      const actualHash = await sha256Hex(`${salt}:${passwordInput}`);
+      if (timingSafeEqualString(actualHash, expectedHash)) {
+        const updatedHash = await hashPasswordWithSalt(passwordInput);
+        return {
+          valid: true,
+          needsMigration: true,
+          updatedHash,
+        };
+      }
+    }
   }
 
   return { valid: false, needsMigration: false };

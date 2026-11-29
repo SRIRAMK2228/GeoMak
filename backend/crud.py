@@ -4,11 +4,14 @@ import re
 import uuid
 from datetime import datetime, date
 from typing import List, Optional, Dict, Any
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 try:
     from . import models, schemas
+    from .auth import PROTECTED_SETTINGS_KEYS
 except ImportError:
     import models, schemas
+    from auth import PROTECTED_SETTINGS_KEYS
 
 logger = logging.getLogger("geomak_db")
 
@@ -617,12 +620,14 @@ def create_activity(db: Session, act_in: schemas.ActivityCreate) -> models.Activ
 
 
 # ==============================================================================
-# APP SETTINGS CRUD (Auth Profile, Password Hash, Notification Rules, Calc)
+# APP SETTINGS CRUD (Profile, Notification Rules, Calc — Never Exposes Secrets)
 # ==============================================================================
-def get_all_settings(db: Session) -> Dict[str, Any]:
+def get_all_settings(db: Session, include_protected: bool = False) -> Dict[str, Any]:
     rows = db.query(models.AppSetting).all()
     result: Dict[str, Any] = {}
     for row in rows:
+        if not include_protected and row.key in PROTECTED_SETTINGS_KEYS:
+            continue
         try:
             result[row.key] = json.loads(row.value)
         except Exception:
@@ -630,9 +635,12 @@ def get_all_settings(db: Session) -> Dict[str, Any]:
     return result
 
 
-def upsert_settings(db: Session, settings_dict: Dict[str, Any]) -> Dict[str, Any]:
+def upsert_settings(db: Session, settings_dict: Dict[str, Any], allow_protected: bool = False) -> Dict[str, Any]:
     for key, val in settings_dict.items():
         if not key:
+            continue
+        if not allow_protected and key in PROTECTED_SETTINGS_KEYS:
+            logger.warning(f"Rejected attempt to modify protected setting key '{key}' via generic settings API.")
             continue
         encoded = json.dumps(val)
         existing = db.query(models.AppSetting).filter(models.AppSetting.key == key).first()
@@ -641,7 +649,7 @@ def upsert_settings(db: Session, settings_dict: Dict[str, Any]) -> Dict[str, Any
         else:
             db.add(models.AppSetting(key=key, value=encoded))
     db.commit()
-    return get_all_settings(db)
+    return get_all_settings(db, include_protected=False)
 
 
 # ==============================================================================
@@ -681,99 +689,136 @@ def import_full_backup(db: Session, payload: schemas.BackupPayload) -> Dict[str,
 
     # 1. Employees
     for emp in payload.employees:
-        existing = None
-        if emp.id:
-            existing = db.query(models.Employee).filter(models.Employee.id == emp.id).first()
-        if not existing:
-            existing = find_duplicate_employee(db, emp)
-        if existing:
+        try:
+            existing = None
+            if emp.id:
+                existing = db.query(models.Employee).filter(models.Employee.id == emp.id).first()
+            if not existing:
+                existing = find_duplicate_employee(db, emp)
+            if existing:
+                summary["employees"]["skipped"] += 1
+            else:
+                create_employee(db, emp)
+                summary["employees"]["inserted"] += 1
+        except Exception as err:
+            db.rollback()
+            logger.warning(f"Skipped invalid employee record during backup import: {err}")
             summary["employees"]["skipped"] += 1
-        else:
-            create_employee(db, emp)
-            summary["employees"]["inserted"] += 1
 
     # 2. Visas
     for visa in payload.visas:
-        existing = None
-        if visa.id:
-            existing = db.query(models.VisaRecord).filter(models.VisaRecord.id == visa.id).first()
-        if not existing:
-            existing = find_duplicate_visa(db, visa)
-        if existing:
+        try:
+            existing = None
+            if visa.id:
+                existing = db.query(models.VisaRecord).filter(models.VisaRecord.id == visa.id).first()
+            if not existing:
+                existing = find_duplicate_visa(db, visa)
+            if existing:
+                summary["visas"]["skipped"] += 1
+            else:
+                create_visa(db, visa)
+                summary["visas"]["inserted"] += 1
+        except Exception as err:
+            db.rollback()
+            logger.warning(f"Skipped invalid visa record during backup import: {err}")
             summary["visas"]["skipped"] += 1
-        else:
-            create_visa(db, visa)
-            summary["visas"]["inserted"] += 1
 
     # 3. Insurance
     for ins in payload.insurance:
-        existing = None
-        if ins.id:
-            existing = db.query(models.InsurancePolicy).filter(models.InsurancePolicy.id == ins.id).first()
-        if not existing:
-            existing = find_duplicate_insurance(db, ins)
-        if existing:
+        try:
+            existing = None
+            if ins.id:
+                existing = db.query(models.InsurancePolicy).filter(models.InsurancePolicy.id == ins.id).first()
+            if not existing:
+                existing = find_duplicate_insurance(db, ins)
+            if existing:
+                summary["insurance"]["skipped"] += 1
+            else:
+                create_insurance(db, ins)
+                summary["insurance"]["inserted"] += 1
+        except Exception as err:
+            db.rollback()
+            logger.warning(f"Skipped invalid insurance record during backup import: {err}")
             summary["insurance"]["skipped"] += 1
-        else:
-            create_insurance(db, ins)
-            summary["insurance"]["inserted"] += 1
 
     # 4. Licenses
     for lic in payload.licenses:
-        existing = None
-        if lic.id:
-            existing = db.query(models.TradeLicense).filter(models.TradeLicense.id == lic.id).first()
-        if not existing:
-            existing = find_duplicate_license(db, lic)
-        if existing:
+        try:
+            existing = None
+            if lic.id:
+                existing = db.query(models.TradeLicense).filter(models.TradeLicense.id == lic.id).first()
+            if not existing:
+                existing = find_duplicate_license(db, lic)
+            if existing:
+                summary["licenses"]["skipped"] += 1
+            else:
+                create_license(db, lic)
+                summary["licenses"]["inserted"] += 1
+        except Exception as err:
+            db.rollback()
+            logger.warning(f"Skipped invalid license record during backup import: {err}")
             summary["licenses"]["skipped"] += 1
-        else:
-            create_license(db, lic)
-            summary["licenses"]["inserted"] += 1
 
     # 5. Tasks
     for t in payload.tasks:
-        existing = None
-        if t.id:
-            existing = db.query(models.Task).filter(models.Task.id == t.id).first()
-        if not existing:
-            existing = find_duplicate_task(db, t)
-        if existing:
+        try:
+            existing = None
+            if t.id:
+                existing = db.query(models.Task).filter(models.Task.id == t.id).first()
+            if not existing:
+                existing = find_duplicate_task(db, t)
+            if existing:
+                summary["tasks"]["skipped"] += 1
+            else:
+                create_task(db, t)
+                summary["tasks"]["inserted"] += 1
+        except Exception as err:
+            db.rollback()
+            logger.warning(f"Skipped invalid task record during backup import: {err}")
             summary["tasks"]["skipped"] += 1
-        else:
-            create_task(db, t)
-            summary["tasks"]["inserted"] += 1
 
     # 6. Documents
     for d in payload.documents:
-        existing = None
-        if d.id:
-            existing = db.query(models.Document).filter(models.Document.id == d.id).first()
-        if existing:
+        try:
+            existing = None
+            if d.id:
+                existing = db.query(models.Document).filter(models.Document.id == d.id).first()
+            if existing:
+                summary["documents"]["skipped"] += 1
+            else:
+                create_document(db, d)
+                summary["documents"]["inserted"] += 1
+        except Exception as err:
+            db.rollback()
+            logger.warning(f"Skipped invalid document record during backup import: {err}")
             summary["documents"]["skipped"] += 1
-        else:
-            create_document(db, d)
-            summary["documents"]["inserted"] += 1
 
     # 7. Activities
     for a in payload.activities:
-        existing = None
-        if a.id:
-            existing = db.query(models.ActivityLog).filter(models.ActivityLog.id == a.id).first()
-        if existing:
+        try:
+            existing = None
+            if a.id:
+                existing = db.query(models.ActivityLog).filter(models.ActivityLog.id == a.id).first()
+            if existing:
+                summary["activities"]["skipped"] += 1
+            else:
+                create_activity(db, a)
+                summary["activities"]["inserted"] += 1
+        except Exception as err:
+            db.rollback()
+            logger.warning(f"Skipped invalid activity record during backup import: {err}")
             summary["activities"]["skipped"] += 1
-        else:
-            create_activity(db, a)
-            summary["activities"]["inserted"] += 1
 
-    # 8. Settings (only set missing keys or update cleanly)
+    # 8. Settings (only set missing non-protected keys)
     if payload.settings:
-        current_settings = get_all_settings(db)
-        merged_settings = {**payload.settings, **current_settings}
-        # Only overwrite if backup has keys DB didn't have, keeping existing DB auth intact
-        missing_only = {k: v for k, v in payload.settings.items() if k not in current_settings}
+        current_settings = get_all_settings(db, include_protected=True)
+        missing_only = {
+            k: v
+            for k, v in payload.settings.items()
+            if k not in current_settings and k not in PROTECTED_SETTINGS_KEYS
+        }
         if missing_only:
-            upsert_settings(db, missing_only)
+            upsert_settings(db, missing_only, allow_protected=False)
 
     return {
         "status": "success",
@@ -849,7 +894,7 @@ def get_dashboard_stats(db: Session) -> schemas.DashboardStatsOut:
 
 
 # ==============================================================================
-# DUPLICATE CHECKS
+# DUPLICATE CHECKS (Indexed SQL WHERE Filters for Fast Cloud Queries)
 # ==============================================================================
 def find_duplicate_employee(db: Session, emp_in: schemas.EmployeeCreate) -> Optional[models.Employee]:
     full_name = f"{emp_in.firstName or ''} {emp_in.lastName or ''}".strip().lower()
@@ -857,56 +902,83 @@ def find_duplicate_employee(db: Session, emp_in: schemas.EmployeeCreate) -> Opti
     passport = (emp_in.passportNumber or "").strip().upper()
     emirates_id = (emp_in.emiratesId or "").strip()
 
-    for emp in db.query(models.Employee).all():
-        existing_full_name = f"{emp.first_name or ''} {emp.last_name or ''}".strip().lower()
-        if full_name and existing_full_name and existing_full_name == full_name:
-            return emp
-        if email and emp.email and emp.email.strip().lower() == email:
-            return emp
-        if passport and emp.passport_number and emp.passport_number.strip().upper() == passport:
-            return emp
-        if emirates_id and emp.emirates_id and emp.emirates_id.strip() == emirates_id:
-            return emp
+    filters = []
+    if email:
+        filters.append(func.lower(func.trim(models.Employee.email)) == email)
+    if passport:
+        filters.append(func.upper(func.trim(models.Employee.passport_number)) == passport)
+    if emirates_id:
+        filters.append(func.trim(models.Employee.emirates_id) == emirates_id)
+
+    if filters:
+        match = db.query(models.Employee).filter(or_(*filters)).first()
+        if match:
+            return match
+
+    if full_name:
+        parts = full_name.split(None, 1)
+        first_lower = parts[0]
+        candidates = (
+            db.query(models.Employee)
+            .filter(func.lower(func.trim(models.Employee.first_name)) == first_lower)
+            .all()
+        )
+        for emp in candidates:
+            existing_full_name = f"{emp.first_name or ''} {emp.last_name or ''}".strip().lower()
+            if existing_full_name == full_name:
+                return emp
     return None
 
 
 def find_duplicate_license(db: Session, lic_in: schemas.LicenseCreate) -> Optional[models.TradeLicense]:
     num = (lic_in.licenseNumber or "").strip().lower()
     name = (lic_in.licenseName or "").strip().lower()
-    for lic in db.query(models.TradeLicense).all():
-        if num and lic.license_number and lic.license_number.strip().lower() == num:
-            return lic
-        if name and lic.license_name and lic.license_name.strip().lower() == name:
-            return lic
-    return None
+    filters = []
+    if num:
+        filters.append(func.lower(func.trim(models.TradeLicense.license_number)) == num)
+    if name:
+        filters.append(func.lower(func.trim(models.TradeLicense.license_name)) == name)
+    if not filters:
+        return None
+    return db.query(models.TradeLicense).filter(or_(*filters)).first()
 
 
 def find_duplicate_visa(db: Session, visa_in: schemas.VisaCreate) -> Optional[models.VisaRecord]:
     num = (visa_in.visaNumber or "").strip().lower()
     emp = (visa_in.employeeName or "").strip().lower()
-    for v in db.query(models.VisaRecord).all():
-        if num and v.visa_number and v.visa_number.strip().lower() == num:
-            return v
-        if emp and v.employee_name and v.employee_name.strip().lower() == emp:
-            return v
-    return None
+    filters = []
+    if num:
+        filters.append(func.lower(func.trim(models.VisaRecord.visa_number)) == num)
+    if emp:
+        filters.append(func.lower(func.trim(models.VisaRecord.employee_name)) == emp)
+    if not filters:
+        return None
+    return db.query(models.VisaRecord).filter(or_(*filters)).first()
 
 
 def find_duplicate_insurance(db: Session, ins_in: schemas.InsuranceCreate) -> Optional[models.InsurancePolicy]:
     num = (ins_in.policyNumber or "").strip().lower()
     emp = (ins_in.employeeName or "").strip().lower()
-    for p in db.query(models.InsurancePolicy).all():
-        if num and p.policy_number and p.policy_number.strip().lower() == num:
-            return p
-        if emp and p.employee_name and p.employee_name.strip().lower() == emp:
-            return p
-    return None
+    filters = []
+    if num:
+        filters.append(func.lower(func.trim(models.InsurancePolicy.policy_number)) == num)
+    if emp:
+        filters.append(func.lower(func.trim(models.InsurancePolicy.employee_name)) == emp)
+    if not filters:
+        return None
+    return db.query(models.InsurancePolicy).filter(or_(*filters)).first()
 
 
 def find_duplicate_task(db: Session, task_in: schemas.TaskCreate) -> Optional[models.Task]:
     title = (task_in.title or "").strip().lower()
     due = (task_in.dueDate or "").strip()
-    for t in db.query(models.Task).all():
-        if title and t.title and t.title.strip().lower() == title and due and t.due_date and t.due_date.strip() == due:
-            return t
-    return None
+    if not title or not due:
+        return None
+    return (
+        db.query(models.Task)
+        .filter(
+            func.lower(func.trim(models.Task.title)) == title,
+            func.trim(models.Task.due_date) == due,
+        )
+        .first()
+    )

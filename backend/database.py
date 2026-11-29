@@ -100,6 +100,10 @@ if IS_VERCEL:
 else:
     IS_DB_CONFIGURED = True
     if not RAW_DATABASE_URL:
+        if os.getenv("ENVIRONMENT", "development").lower() == "production":
+            logger.warning(
+                "SECURITY NOTICE: DATABASE_URL is not explicitly set in production environment; falling back to local default."
+            )
         RAW_DATABASE_URL = "postgresql+psycopg2://postgres:postgres@localhost:5432/geomak_db"
 
 DATABASE_URL = normalize_database_url(RAW_DATABASE_URL)
@@ -160,13 +164,10 @@ def build_engine(url: str = DATABASE_URL):
     if "sqlite" in url:
         kwargs["connect_args"] = {"check_same_thread": False}
     elif "postgresql" in url:
-        if IS_VERCEL:
-            # Serverless functions must not hold idle pooled sockets across frozen invocations
-            kwargs["poolclass"] = NullPool
-        else:
-            kwargs["pool_recycle"] = 300
-            kwargs["pool_size"] = 10
-            kwargs["max_overflow"] = 20
+        # Use QueuePool with pool_pre_ping even on serverless so warm invocations reuse open SSL connections
+        kwargs["pool_recycle"] = 300
+        kwargs["pool_size"] = 2 if IS_VERCEL else 10
+        kwargs["max_overflow"] = 3 if IS_VERCEL else 20
         connect_args = {"connect_timeout": 8}
         if "sslmode=" not in url.lower():
             connect_args["sslmode"] = "require" if IS_VERCEL else "prefer"

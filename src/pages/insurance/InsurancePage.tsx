@@ -453,7 +453,7 @@ export const InsurancePage: React.FC = () => {
       >
         <div>
           <h1 style={{ fontSize: '24px', fontWeight: 700, color: '#172B4D', margin: 0 }}>
-            Corporate Health Insurance
+            Health Insurance
           </h1>
         </div>
       </div>

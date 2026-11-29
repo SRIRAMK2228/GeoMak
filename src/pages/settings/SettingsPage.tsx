@@ -402,19 +402,6 @@ export const SettingsPage: React.FC = () => {
               <label style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', cursor: 'pointer' }}>
                 <input
                   type="checkbox"
-                  checked={notifSettings.emailAlerts}
-                  onChange={(e) => setNotifSettings({ ...notifSettings, emailAlerts: e.target.checked })}
-                  style={{ marginTop: '3px' }}
-                />
-                <div>
-                  <div style={{ fontWeight: 600, fontSize: '14px', color: '#172B4D' }}>Master Dispatch: Corporate Email Alerts</div>
-                  <div style={{ fontSize: '12px', color: '#64748B' }}>Send immediate system notices to HR managers when any compliance action is flagged.</div>
-                </div>
-              </label>
-
-              <label style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
                   checked={notifSettings.expiry30Days}
                   onChange={(e) => setNotifSettings({ ...notifSettings, expiry30Days: e.target.checked })}
                   style={{ marginTop: '3px' }}

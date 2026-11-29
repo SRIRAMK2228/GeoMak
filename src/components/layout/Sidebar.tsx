@@ -88,19 +88,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Brand Header */}
       <div
         style={{
-          height: '52px',
+          height: '82px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: !isExpanded ? '0 18px' : '0 16px',
+          padding: !isExpanded ? '0 3px' : '0 14px',
           borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <div
             style={{
-              width: '32px',
-              height: '32px',
+              width: '58px',
+              height: '58px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -119,22 +119,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
             />
           </div>
           {isExpanded && (
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
               <span
                 style={{
-                  fontSize: '14px',
-                  fontWeight: 700,
+                  fontSize: '18px',
+                  fontWeight: 800,
                   letterSpacing: '0.02em',
                   color: '#FFFFFF',
-                  lineHeight: 1.1,
+                  lineHeight: 1.15,
                 }}
               >
                 GeoMak
               </span>
               <span
                 style={{
-                  fontSize: '10px',
-                  fontWeight: 600,
+                  fontSize: '11px',
+                  fontWeight: 700,
                   color: '#93B4F8',
                   letterSpacing: '0.06em',
                 }}
@@ -172,7 +172,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {isExpanded && (
         <div
           style={{
-            padding: '16px 20px 6px',
+            padding: '22px 20px 8px',
             fontSize: '11px',
             fontWeight: 600,
             color: '#8993A4',
@@ -285,7 +285,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 backgroundColor: '#16845B',
               }}
             />
-            <span style={{ fontSize: '11px', color: '#8993A4' }}>Online • v2.4.0</span>
+            <span style={{ fontSize: '12px', color: '#8993A4' }}>
+              <span style={{ fontSize: '14px', color: '#FFFFFF', fontWeight: 700 }}>Fouziya</span> • v1.0.0
+            </span>
           </div>
         )}
         {!isMobile && (

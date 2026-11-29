@@ -20,6 +20,7 @@ import {
   User,
   ChevronDown,
   ChevronUp,
+  CheckCircle2,
 } from 'lucide-react';
 import { Employee, VisaRecord, InsurancePolicy } from '../../types';
 import DataTable from '../../components/ui/DataTable';
@@ -381,6 +382,12 @@ export const EmployeesPage: React.FC = () => {
   const uniqueDepts = new Set(safeEmployees.map((e) => e?.department || 'Administration')).size;
 
   const [formError, setFormError] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(null), 4000);
+  };
 
   const handleOpenAdd = () => {
     setIsEditing(false);
@@ -748,6 +755,7 @@ export const EmployeesPage: React.FC = () => {
           window.dispatchEvent(new CustomEvent('prodesk_data_updated', { detail: { key: 'prodesk_insurance' } }));
         }
       }
+      showToast('Succesfully Register Empolyee');
     }
 
     setIsAddModalOpen(false);
@@ -934,6 +942,32 @@ export const EmployeesPage: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      {toastMsg && (
+        <div
+          style={{
+            position: 'fixed',
+            top: '68px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 1100,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '10px 18px',
+            backgroundColor: '#ECFDF5',
+            border: '1px solid #10B981',
+            borderRadius: '8px',
+            color: '#16845B',
+            fontSize: '13px',
+            fontWeight: 600,
+            boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
+          }}
+        >
+          <CheckCircle2 size={16} />
+          <span>{toastMsg}</span>
+        </div>
+      )}
+
       {/* Page Header */}
       <div
         style={{

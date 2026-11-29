@@ -42,6 +42,23 @@ export const DashboardPage: React.FC = () => {
     return justLoggedIn || !alreadyShown;
   });
   const [activePopupTab, setActivePopupTab] = useState<'all' | 'expiries' | 'tasks'>('all');
+  const [loginToast, setLoginToast] = useState<string | null>(() => {
+    try {
+      const msg = sessionStorage.getItem('show_login_toast');
+      if (msg) {
+        sessionStorage.removeItem('show_login_toast');
+        return msg;
+      }
+    } catch {}
+    return null;
+  });
+
+  useEffect(() => {
+    if (loginToast) {
+      const timer = setTimeout(() => setLoginToast(null), 4000);
+      return () => clearTimeout(timer);
+    }
+  }, [loginToast]);
 
   const handleCloseLoginPopup = () => {
     setIsLoginPopupOpen(false);
@@ -263,6 +280,32 @@ export const DashboardPage: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
+      {loginToast && (
+        <div
+          style={{
+            position: 'fixed',
+            top: '68px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 1200,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '10px 18px',
+            backgroundColor: '#ECFDF5',
+            border: '1px solid #10B981',
+            borderRadius: '8px',
+            color: '#16845B',
+            fontSize: '13px',
+            fontWeight: 600,
+            boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
+          }}
+        >
+          <CheckCircle2 size={16} />
+          <span>{loginToast}</span>
+        </div>
+      )}
+
       {/* Page Title & Context Header */}
       <div
         style={{
@@ -283,7 +326,7 @@ export const DashboardPage: React.FC = () => {
               lineHeight: 1.2,
             }}
           >
-            Office Administration Dashboard
+            Administration Dashboard
           </h1>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -505,7 +548,7 @@ export const DashboardPage: React.FC = () => {
 
         {/* Right: Pending Office Tasks */}
         <Card
-          title="Pending Office Tasks"
+          title="Pending Tasks"
           subtitle="High priority administrative assignments"
           headerAction={
             <Link
@@ -935,7 +978,7 @@ export const DashboardPage: React.FC = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <CheckSquare size={15} style={{ color: '#2563EB' }} />
                   <span style={{ fontSize: '13px', fontWeight: 700, color: '#172B4D' }}>
-                    Active Office Tasks ({pendingTasks.length})
+                    Active Tasks ({pendingTasks.length})
                   </span>
                 </div>
                 <span style={{ fontSize: '11px', color: '#64748B' }}>

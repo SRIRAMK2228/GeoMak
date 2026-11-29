@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { Lock, User, Eye, EyeOff, ShieldCheck, ArrowRight, AlertCircle } from 'lucide-react';
+import { Lock, User, Eye, EyeOff, ShieldCheck, ArrowRight, AlertCircle, CheckCircle2 } from 'lucide-react';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -12,6 +12,23 @@ export const LoginPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [signOutToast, setSignOutToast] = useState<string | null>(() => {
+    try {
+      const msg = sessionStorage.getItem('show_signout_toast');
+      if (msg) {
+        sessionStorage.removeItem('show_signout_toast');
+        return msg;
+      }
+    } catch {}
+    return null;
+  });
+
+  useEffect(() => {
+    if (signOutToast) {
+      const timer = setTimeout(() => setSignOutToast(null), 4000);
+      return () => clearTimeout(timer);
+    }
+  }, [signOutToast]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,6 +51,7 @@ export const LoginPage: React.FC = () => {
       setIsLoading(false);
       if (result.success) {
         sessionStorage.setItem('show_login_popup', 'true');
+        sessionStorage.setItem('show_login_toast', 'Login Success');
         sessionStorage.removeItem('dashboard_popup_shown');
         navigate('/dashboard', { replace: true });
       } else {
@@ -60,6 +78,31 @@ export const LoginPage: React.FC = () => {
         userSelect: 'none',
       }}
     >
+      {signOutToast && (
+        <div
+          style={{
+            position: 'fixed',
+            top: '24px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 1200,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '10px 18px',
+            backgroundColor: '#ECFDF5',
+            border: '1px solid #10B981',
+            borderRadius: '8px',
+            color: '#16845B',
+            fontSize: '13px',
+            fontWeight: 600,
+            boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.2), 0 4px 6px -2px rgba(0, 0, 0, 0.1)',
+          }}
+        >
+          <CheckCircle2 size={16} />
+          <span>{signOutToast}</span>
+        </div>
+      )}
       <div
         style={{
           width: '100%',
@@ -74,8 +117,8 @@ export const LoginPage: React.FC = () => {
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
           <div
             style={{
-              width: '64px',
-              height: '64px',
+              width: '88px',
+              height: '88px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',

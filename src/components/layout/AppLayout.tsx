@@ -35,14 +35,14 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
     api.refreshAllFromServer();
   }, [location.pathname, isMobile]);
 
-  // Live Cross-Device Sync (Mobile <-> Laptop): poll every 15s when tab is active & on focus
+  // Live Cross-Device Sync (Mobile <-> Laptop): poll every 30s when tab is active & on focus
   useEffect(() => {
     const syncOnFocus = () => {
       if (document.visibilityState === 'visible') {
         api.refreshAllFromServer();
       }
     };
-    const interval = setInterval(syncOnFocus, 15000);
+    const interval = setInterval(syncOnFocus, 30000);
     window.addEventListener('focus', syncOnFocus);
     document.addEventListener('visibilitychange', syncOnFocus);
     return () => {

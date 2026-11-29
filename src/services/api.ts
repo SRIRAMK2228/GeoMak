@@ -28,6 +28,61 @@ export interface ApiResult<T> {
 const DELETED_IDS_KEY = 'prodesk_deleted_ids';
 const UNSYNCED_IDS_KEY = 'prodesk_unsynced_ids';
 const DB_CONNECTED_ONCE_KEY = 'prodesk_db_connected_once';
+export const AUTH_TOKEN_KEY = 'prodesk_access_token';
+export const AUTH_TOKEN_EXP_KEY = 'prodesk_access_token_exp';
+
+export function getStoredAuthToken(): string | null {
+  try {
+    const token = sessionStorage.getItem(AUTH_TOKEN_KEY) || localStorage.getItem(AUTH_TOKEN_KEY);
+    const expStr = sessionStorage.getItem(AUTH_TOKEN_EXP_KEY) || localStorage.getItem(AUTH_TOKEN_EXP_KEY);
+    if (!token) return null;
+    if (expStr) {
+      const exp = parseInt(expStr, 10);
+      if (!isNaN(exp) && exp <= Math.floor(Date.now() / 1000)) {
+        clearStoredAuthSession();
+        return null;
+      }
+    }
+    return token;
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredAuthToken(token: string, expiresAt?: number): void {
+  try {
+    sessionStorage.setItem(AUTH_TOKEN_KEY, token);
+    localStorage.setItem(AUTH_TOKEN_KEY, token);
+    if (expiresAt) {
+      sessionStorage.setItem(AUTH_TOKEN_EXP_KEY, String(expiresAt));
+      localStorage.setItem(AUTH_TOKEN_EXP_KEY, String(expiresAt));
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function clearStoredAuthSession(clearCachedData: boolean = false): void {
+  try {
+    sessionStorage.removeItem(AUTH_TOKEN_KEY);
+    sessionStorage.removeItem(AUTH_TOKEN_EXP_KEY);
+    localStorage.removeItem(AUTH_TOKEN_KEY);
+    localStorage.removeItem(AUTH_TOKEN_EXP_KEY);
+    localStorage.removeItem('prodesk_auth_user');
+    localStorage.removeItem('prodesk_admin_password');
+    if (clearCachedData) {
+      localStorage.removeItem('prodesk_employees');
+      localStorage.removeItem('prodesk_visas');
+      localStorage.removeItem('prodesk_insurance');
+      localStorage.removeItem('prodesk_licenses');
+      localStorage.removeItem('prodesk_tasks');
+      localStorage.removeItem('prodesk_documents');
+      localStorage.removeItem('prodesk_activities');
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export function markIdDeleted(id?: string | null): void {
   if (!id) return;
@@ -145,13 +200,21 @@ export async function requestResult<T>(
   options: RequestInit = {}
 ): Promise<ApiResult<T>> {
   try {
+    const token = getStoredAuthToken();
+    const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+
     const res = await fetch(`${API_BASE}${endpoint}`, {
+      credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
-        ...options.headers,
+        ...authHeaders,
+        ...(options.headers as Record<string, string> | undefined),
       },
       ...options,
     });
+    if ((options.method || 'GET').toUpperCase() !== 'GET' && res.ok) {
+      invalidateApiGetCache();
+    }
 
     if (res.status === 204) {
       return { ok: true, data: null, status: 204 };
@@ -174,6 +237,11 @@ export async function requestResult<T>(
         } catch {
           // Ignore parse error on non-JSON error body
         }
+      }
+
+      if (res.status === 401 && !endpoint.startsWith('/auth/')) {
+        clearStoredAuthSession(false);
+        window.dispatchEvent(new CustomEvent('prodesk_auth_expired'));
       }
 
       const isDbConnectionError =
@@ -219,9 +287,47 @@ export async function requestResult<T>(
   }
 }
 
+const inFlightGetRequests = new Map<string, Promise<any>>();
+const recentGetCache = new Map<string, { timestamp: number; data: any }>();
+const GET_CACHE_TTL_MS = 2500; // Reuse identical GET results within 2.5s window during page transitions
+
+export function invalidateApiGetCache(): void {
+  recentGetCache.clear();
+}
+
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T | null> {
-  const result = await requestResult<T>(endpoint, options);
-  return result.ok ? result.data : null;
+  const method = (options.method || 'GET').toUpperCase();
+  if (method !== 'GET') {
+    invalidateApiGetCache();
+    const result = await requestResult<T>(endpoint, options);
+    return result.ok ? result.data : null;
+  }
+
+  const now = Date.now();
+  const cached = recentGetCache.get(endpoint);
+  if (cached && now - cached.timestamp < GET_CACHE_TTL_MS) {
+    return cached.data as T;
+  }
+
+  const existingPromise = inFlightGetRequests.get(endpoint);
+  if (existingPromise) {
+    return existingPromise as Promise<T | null>;
+  }
+
+  const fetchPromise = requestResult<T>(endpoint, options)
+    .then((result) => {
+      if (result.ok && result.data !== null) {
+        recentGetCache.set(endpoint, { timestamp: Date.now(), data: result.data });
+        return result.data;
+      }
+      return null;
+    })
+    .finally(() => {
+      inFlightGetRequests.delete(endpoint);
+    });
+
+  inFlightGetRequests.set(endpoint, fetchPromise);
+  return fetchPromise;
 }
 
 export function normalizeEmployee(emp: any, localMatch?: Employee): Employee {
@@ -299,8 +405,41 @@ export function normalizeEmployee(emp: any, localMatch?: Employee): Employee {
 }
 
 let isSyncingToDb = false;
+let lastFullRefreshTimestamp = 0;
+let activeRefreshPromise: Promise<void> | null = null;
 
 export const api = {
+  // Authentication & Session Management
+  login: async (username: string, password: string) => {
+    return requestResult<{
+      status: string;
+      accessToken: string;
+      tokenType: string;
+      expiresAt: number;
+      user: any;
+    }>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    });
+  },
+  logout: async () => {
+    return requestResult<{ status: string }>('/auth/logout', {
+      method: 'POST',
+    });
+  },
+  getCurrentUser: async () => {
+    return requestResult<{ authenticated: boolean; user: any; expiresAt?: number }>('/auth/me');
+  },
+  changePassword: async (currentPassword: string, newPassword: string) => {
+    return requestResult<{ status: string; accessToken: string; expiresAt: number }>(
+      '/auth/change-password',
+      {
+        method: 'POST',
+        body: JSON.stringify({ currentPassword, newPassword }),
+      }
+    );
+  },
+
   // System Health
   checkHealth: async () => {
     return request<{
@@ -670,10 +809,8 @@ export const api = {
     isSyncingToDb = true;
     try {
       const settingsPayload: Record<string, any> = {};
-      const adminPass = loadFromStorage<string | null>('prodesk_admin_password', null);
       const adminProf = loadFromStorage<any>('prodesk_admin_profile', null);
       const notif = loadFromStorage<any>('prodesk_notif_settings', null);
-      if (adminPass) settingsPayload.admin_password_hash = adminPass;
       if (adminProf && Object.keys(adminProf).length > 0) settingsPayload.admin_profile = adminProf;
       if (notif && Object.keys(notif).length > 0) settingsPayload.notif_settings = notif;
 
@@ -700,22 +837,93 @@ export const api = {
   },
 
   /**
-   * Pulls latest data from Cloud PostgreSQL across all modules so changes made on
-   * Mobile immediately reflect on Laptop (and vice versa).
+   * Pulls latest data from Cloud PostgreSQL across all modules in a SINGLE HTTP request
+   * (/api/sync/snapshot) instead of 6 separate requests, with automatic throttle & deduplication.
    */
-  refreshAllFromServer: async () => {
+  refreshAllFromServer: async (force: boolean = false) => {
     try {
-      const [emps, visas, ins, lics, tasks, docs] = await Promise.all([
-        api.getEmployees(),
-        api.getVisas(),
-        api.getInsurance(),
-        api.getLicenses(),
-        api.getTasks(),
-        api.getDocuments(),
-      ]);
-      if (emps || visas || ins || lics || tasks || docs) {
-        window.dispatchEvent(new CustomEvent('prodesk_data_updated'));
+      const now = Date.now();
+      if (!force && now - lastFullRefreshTimestamp < 4000) {
+        return;
       }
+      if (activeRefreshPromise) {
+        return activeRefreshPromise;
+      }
+      lastFullRefreshTimestamp = now;
+
+      activeRefreshPromise = (async () => {
+        const snapshot = await request<{
+          employees: any[];
+          visas: VisaRecord[];
+          insurance: InsurancePolicy[];
+          licenses: License[];
+          tasks: Task[];
+          documents: Document[];
+        }>('/sync/snapshot');
+
+        if (snapshot) {
+          const normalizedEmps = (snapshot.employees || []).map((e) => normalizeEmployee(e));
+          const emps = mergeRemoteWithLocal<Employee>(
+            'prodesk_employees',
+            normalizedEmps,
+            (e) => `${(e.firstName || '').trim().toLowerCase()}|${(e.lastName || '').trim().toLowerCase()}`
+          );
+          const visas = mergeRemoteWithLocal<VisaRecord>(
+            'prodesk_visas',
+            snapshot.visas || [],
+            (v) => `${(v.visaNumber || '').trim().toLowerCase()}|${(v.employeeName || '').trim().toLowerCase()}`
+          );
+          const ins = mergeRemoteWithLocal<InsurancePolicy>(
+            'prodesk_insurance',
+            snapshot.insurance || [],
+            (p) => `${(p.policyNumber || '').trim().toLowerCase()}|${(p.employeeName || '').trim().toLowerCase()}`
+          );
+          const lics = mergeRemoteWithLocal<License>(
+            'prodesk_licenses',
+            snapshot.licenses || [],
+            (l) => `${(l.licenseNumber || '').trim().toLowerCase()}|${(l.licenseName || '').trim().toLowerCase()}`
+          );
+          const tasks = mergeRemoteWithLocal<Task>(
+            'prodesk_tasks',
+            snapshot.tasks || [],
+            (t) => `${(t.title || '').trim().toLowerCase()}|${t.dueDate || ''}`
+          );
+          const docs = mergeRemoteWithLocal<Document>(
+            'prodesk_documents',
+            snapshot.documents || [],
+            (d) => `${(d.title || '').trim().toLowerCase()}|${d.expiryDate || ''}`
+          );
+
+          // Populate short-lived GET cache so individual page mounts resolve in 0ms without re-fetching
+          const ts = Date.now();
+          recentGetCache.set('/employees', { timestamp: ts, data: emps });
+          recentGetCache.set('/visas', { timestamp: ts, data: visas });
+          recentGetCache.set('/insurance', { timestamp: ts, data: ins });
+          recentGetCache.set('/licenses', { timestamp: ts, data: lics });
+          recentGetCache.set('/tasks', { timestamp: ts, data: tasks });
+          recentGetCache.set('/documents', { timestamp: ts, data: docs });
+
+          window.dispatchEvent(new CustomEvent('prodesk_data_updated'));
+          return;
+        }
+
+        // Fallback if backend is on an older version without /sync/snapshot
+        const [emps, visas, ins, lics, tasks, docs] = await Promise.all([
+          api.getEmployees(),
+          api.getVisas(),
+          api.getInsurance(),
+          api.getLicenses(),
+          api.getTasks(),
+          api.getDocuments(),
+        ]);
+        if (emps || visas || ins || lics || tasks || docs) {
+          window.dispatchEvent(new CustomEvent('prodesk_data_updated'));
+        }
+      })().finally(() => {
+        activeRefreshPromise = null;
+      });
+
+      await activeRefreshPromise;
     } catch {
       // Offline - silently skip
     }

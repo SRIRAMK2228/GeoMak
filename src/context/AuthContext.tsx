@@ -1,8 +1,12 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useState, useEffect } from 'react';
 import { AuthUser } from '../types';
 import { loadFromStorage, saveToStorage } from '../utils/storage';
-import { verifyPassword, DEFAULT_ADMIN_HASH } from '../utils/security';
-import { api } from '../services/api';
+import {
+  api,
+  getStoredAuthToken,
+  setStoredAuthToken,
+  clearStoredAuthSession,
+} from '../services/api';
 
 interface AuthContextType {
   user: AuthUser | null;
@@ -18,8 +22,44 @@ const MASTER_ADMIN_USERNAME = 'admin';
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<AuthUser | null>(() => {
-    return loadFromStorage<AuthUser | null>('prodesk_auth_user', null);
+    // Purge any legacy client-side password hash left in localStorage
+    try {
+      localStorage.removeItem('prodesk_admin_password');
+    } catch {}
+
+    const token = getStoredAuthToken();
+    const storedUser = loadFromStorage<AuthUser | null>('prodesk_auth_user', null);
+    if (!token || !storedUser) {
+      return null;
+    }
+    return storedUser;
   });
+
+  // Verify token validity against backend server on boot and listen for 401 session expiry
+  useEffect(() => {
+    const handleExpired = () => {
+      setUser(null);
+      clearStoredAuthSession(false);
+    };
+    window.addEventListener('prodesk_auth_expired', handleExpired);
+
+    const token = getStoredAuthToken();
+    if (token) {
+      api.getCurrentUser().then((res) => {
+        if (res.ok && res.data?.user) {
+          setUser(res.data.user);
+          saveToStorage('prodesk_auth_user', res.data.user);
+        } else if (res.status === 401 || res.status === 403) {
+          setUser(null);
+          clearStoredAuthSession(false);
+        }
+      });
+    }
+
+    return () => {
+      window.removeEventListener('prodesk_auth_expired', handleExpired);
+    };
+  }, []);
 
   const login = async (
     usernameInput: string,
@@ -40,25 +80,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
     }
 
-    // 1. Check PostgreSQL settings first if backend is reachable so password changes persist across devices
-    let currentAdminPassword = loadFromStorage<string>('prodesk_admin_password', DEFAULT_ADMIN_HASH);
-    let storedAdminUser = loadFromStorage<Partial<AuthUser>>('prodesk_admin_profile', {});
-    try {
-      const remoteSettings = await api.getSettings();
-      if (remoteSettings?.settings?.admin_password_hash) {
-        currentAdminPassword = remoteSettings.settings.admin_password_hash;
-        saveToStorage('prodesk_admin_password', currentAdminPassword);
-      }
-      if (remoteSettings?.settings?.admin_profile) {
-        storedAdminUser = remoteSettings.settings.admin_profile;
-        saveToStorage('prodesk_admin_profile', storedAdminUser);
-      }
-    } catch {
-      // Fall back to local cache when offline
-    }
-
-    const adminCheck = await verifyPassword(password, currentAdminPassword);
-
     const isMasterAdmin =
       username === MASTER_ADMIN_USERNAME ||
       username === 'admin@geomak.ae' ||
@@ -71,18 +92,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
     }
 
-    if (adminCheck.valid) {
-      // Auto-migrate legacy plain text to Salted Hash if needed
-      if (adminCheck.needsMigration && adminCheck.updatedHash) {
-        saveToStorage('prodesk_admin_password', adminCheck.updatedHash);
-        api.updateSettings({ admin_password_hash: adminCheck.updatedHash }).catch(() => {});
-      }
-
-      const adminUser: AuthUser = {
+    // Authenticate authoritatively via backend API (PBKDF2-HMAC-SHA256 + JWT + Brute-force rate limit)
+    const loginRes = await api.login(username, password);
+    if (loginRes.ok && loginRes.data?.accessToken) {
+      setStoredAuthToken(loginRes.data.accessToken, loginRes.data.expiresAt);
+      const adminUser: AuthUser = loginRes.data.user || {
         id: 'admin-master',
         username: 'admin',
-        name: storedAdminUser.name || 'Admin User',
-        email: storedAdminUser.email || 'admin@geomak.ae',
+        name: 'Admin User',
+        email: 'admin@geomak.ae',
         role: 'System Administrator',
         status: 'Active',
       };
@@ -91,15 +109,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return { success: true };
     }
 
+    if (!loginRes.offline) {
+      return {
+        success: false,
+        error: loginRes.error || 'Invalid administrator credentials. Please verify your password.',
+      };
+    }
+
     return {
       success: false,
-      error: 'Invalid administrator password. Please verify your password.',
+      error: 'Authentication server is currently unreachable. Please ensure the backend server is running.',
     };
   };
 
   const logout = () => {
+    api.logout().catch(() => {});
     setUser(null);
-    localStorage.removeItem('prodesk_auth_user');
+    clearStoredAuthSession(true);
   };
 
   const updateUser = (updatedData: Partial<AuthUser>) => {
@@ -121,7 +147,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     <AuthContext.Provider
       value={{
         user,
-        isAuthenticated: !!user,
+        isAuthenticated: !!user && !!getStoredAuthToken(),
         login,
         logout,
         updateUser,

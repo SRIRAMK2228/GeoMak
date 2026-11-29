@@ -279,12 +279,18 @@ export const LicensesPage: React.FC = () => {
   const [deleteTarget, setDeleteTarget] = useState<License | null>(null);
   const [activeTab, setActiveTab] = useState<'All' | 'Active' | 'Expiring Soon' | 'Expired'>('All');
   const [formError, setFormError] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(null), 4000);
+  };
 
   const [selectedJurisdiction, setSelectedJurisdiction] = useState<string>('Mainland (Onshore)');
   const [customJurisdiction, setCustomJurisdiction] = useState<string>('');
 
-  const [authorityCategory, setAuthorityCategory] = useState<string>('Mainland Authorities (Emirate-Level)');
-  const [authorityLocation, setAuthorityLocation] = useState<string>('Dubai');
+  const [authorityCategory, setAuthorityCategory] = useState<string>('');
+  const [authorityLocation, setAuthorityLocation] = useState<string>('');
 
   const defaultIssue = new Date().toISOString().split('T')[0];
   const defaultExpiry = '2027-12-31';
@@ -294,11 +300,11 @@ export const LicensesPage: React.FC = () => {
     licenseName: '',
     licenseNumber: '',
     type: 'Mainland (Onshore)',
-    issuingAuthority: 'Department of Economic Development (Dubai DED)',
+    issuingAuthority: '',
     issueDate: defaultIssue,
     expiryDate: defaultExpiry,
-    entity: 'GeoMak',
-    cost: 15000,
+    entity: '',
+    cost: undefined,
     status: computeLicenseStatus(defaultIssue, defaultExpiry),
   });
 
@@ -335,19 +341,19 @@ export const LicensesPage: React.FC = () => {
     setFormError(null);
     setSelectedJurisdiction('Mainland (Onshore)');
     setCustomJurisdiction('');
-    setAuthorityCategory('Mainland Authorities (Emirate-Level)');
-    setAuthorityLocation('Dubai');
+    setAuthorityCategory('');
+    setAuthorityLocation('');
     const todayStr = new Date().toISOString().split('T')[0];
     const initialExpiry = '2027-12-31';
     setFormData({
       licenseName: '',
-      licenseNumber: `TL-2026-${Math.floor(10000 + Math.random() * 90000)}`,
+      licenseNumber: '',
       type: 'Mainland (Onshore)',
-      issuingAuthority: MAINLAND_AUTHORITIES['Dubai'],
+      issuingAuthority: '',
       issueDate: todayStr,
       expiryDate: initialExpiry,
-      entity: 'GeoMak',
-      cost: 15000,
+      entity: '',
+      cost: undefined,
       status: computeLicenseStatus(todayStr, initialExpiry),
     });
     setIsAddModalOpen(true);
@@ -486,6 +492,7 @@ export const LicensesPage: React.FC = () => {
       const updated = [savedLic, ...licenseList];
       setLicenseList(updated);
       saveToStorage('prodesk_licenses', updated);
+      showToast('Succesfully Register Trade Licenses');
     }
 
     setIsAddModalOpen(false);
@@ -562,6 +569,32 @@ export const LicensesPage: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      {toastMsg && (
+        <div
+          style={{
+            position: 'fixed',
+            top: '68px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 1100,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '10px 18px',
+            backgroundColor: '#ECFDF5',
+            border: '1px solid #10B981',
+            borderRadius: '8px',
+            color: '#16845B',
+            fontSize: '13px',
+            fontWeight: 600,
+            boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
+          }}
+        >
+          <CheckCircle2 size={16} />
+          <span>{toastMsg}</span>
+        </div>
+      )}
+
       {/* Header */}
       <div
         style={{
@@ -574,7 +607,7 @@ export const LicensesPage: React.FC = () => {
       >
         <div>
           <h1 style={{ fontSize: '24px', fontWeight: 700, color: '#172B4D', margin: 0 }}>
-            Trade Licenses & Commercial Permits
+            Trade Licenses
           </h1>
         </div>
         <Button variant="primary" icon={<Plus size={16} />} onClick={handleOpenAdd}>
@@ -948,7 +981,7 @@ export const LicensesPage: React.FC = () => {
 
           <Input
             label="Associated Legal Company Entity"
-            value={formData.entity || 'GeoMak'}
+            value={formData.entity ?? ''}
             onChange={(e) => setFormData({ ...formData, entity: e.target.value })}
             placeholder="e.g. GeoMak"
           />
@@ -971,9 +1004,9 @@ export const LicensesPage: React.FC = () => {
             <Input
               label="Annual Renewal Fee (AED)"
               type="number"
-              value={String(formData.cost || '')}
-              onChange={(e) => setFormData({ ...formData, cost: Number(e.target.value) })}
-              placeholder="15000"
+              value={formData.cost !== undefined && formData.cost !== null ? String(formData.cost) : ''}
+              onChange={(e) => setFormData({ ...formData, cost: e.target.value === '' ? undefined : Number(e.target.value) })}
+              placeholder="e.g. 15000"
             />
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
