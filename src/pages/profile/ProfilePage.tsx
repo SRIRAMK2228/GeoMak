@@ -1,0 +1,368 @@
+import React, { useState, useEffect } from 'react';
+import {
+  User,
+  Mail,
+  Shield,
+  KeyRound,
+  Eye,
+  EyeOff,
+  Save,
+  CheckCircle2,
+  AlertCircle,
+  Lock,
+} from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { Card } from '../../components/ui/Card';
+import Button from '../../components/ui/Button';
+import { Input } from '../../components/ui/Input';
+import StatusBadge from '../../components/ui/StatusBadge';
+import { saveToStorage, logActivity } from '../../utils/storage';
+import { hashPasswordWithSalt } from '../../utils/security';
+import { api } from '../../services/api';
+
+export const ProfilePage: React.FC = () => {
+  const { user } = useAuth();
+
+  // 1. Name, 2. Username, 3. Email (Non-editable, set at creation time)
+  const [name, setName] = useState(user?.name || '');
+  const [username, setUsername] = useState(user?.username || '');
+  const [email, setEmail] = useState(user?.email || '');
+
+  // 4. Password (Editable)
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+
+  // Password visibility toggles
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  // Status feedback
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (user) {
+      setName(user.name || '');
+      setUsername(user.username || '');
+      setEmail(user.email || '');
+    }
+  }, [user]);
+
+  const userInitials =
+    (name || user?.name || 'User')
+      .split(' ')
+      .map((n) => n[0])
+      .join('')
+      .substring(0, 2)
+      .toUpperCase() || 'US';
+
+  const handleUpdatePassword = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setSuccessMessage(null);
+    setErrorMessage(null);
+
+    if (!newPassword.trim()) {
+      setErrorMessage('Please enter a new password to update.');
+      return;
+    }
+
+    if (newPassword.trim().length < 4) {
+      setErrorMessage('New password must be at least 4 characters long.');
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setErrorMessage('New Password and Confirm Password do not match.');
+      return;
+    }
+
+    const effectivePassword = newPassword.trim();
+    // Compute cryptographic salt and SHA-256 hash in the background
+    const hashedPassword = await hashPasswordWithSalt(effectivePassword);
+
+    // Update Master Administrator Password (both locally and in PostgreSQL)
+    saveToStorage('prodesk_admin_password', hashedPassword);
+    await api.updateSettings({ admin_password_hash: hashedPassword }).catch(() => {});
+
+    setNewPassword('');
+    setConfirmPassword('');
+    setSuccessMessage('Password updated successfully!');
+    logActivity('Updated', `${name || user?.username} (Password Updated)`, 'Security');
+
+    // Auto-dismiss success after 5 seconds
+    setTimeout(() => {
+      setSuccessMessage(null);
+    }, 5000);
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', maxWidth: '850px', margin: '0 auto' }}>
+      {/* Page Header */}
+      <div>
+        <h1 style={{ fontSize: '24px', fontWeight: 700, color: '#172B4D', margin: '0 0 4px 0' }}>
+          User Profile & Account Settings
+        </h1>
+        <p style={{ fontSize: '13px', color: '#64748B', margin: 0 }}>
+          View account credentials and update your security login password
+        </p>
+      </div>
+
+      {/* Notifications */}
+      {successMessage && (
+        <div
+          style={{
+            padding: '12px 16px',
+            borderRadius: '8px',
+            backgroundColor: '#F0FDF4',
+            border: '1px solid #BBF7D0',
+            color: '#15803D',
+            fontSize: '14px',
+            fontWeight: 600,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '10px',
+            boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
+          }}
+        >
+          <CheckCircle2 size={18} style={{ color: '#16A34A', flexShrink: 0 }} />
+          <span>{successMessage}</span>
+        </div>
+      )}
+
+      {errorMessage && (
+        <div
+          style={{
+            padding: '12px 16px',
+            borderRadius: '8px',
+            backgroundColor: '#FEF2F2',
+            border: '1px solid #FECACA',
+            color: '#DC2626',
+            fontSize: '14px',
+            fontWeight: 600,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '10px',
+            boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
+          }}
+        >
+          <AlertCircle size={18} style={{ color: '#DC2626', flexShrink: 0 }} />
+          <span>{errorMessage}</span>
+        </div>
+      )}
+
+      {/* Profile Overview Banner Card */}
+      <Card>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '18px', flexWrap: 'wrap' }}>
+          <div
+            style={{
+              width: '64px',
+              height: '64px',
+              borderRadius: '50%',
+              backgroundColor: '#2563EB',
+              color: '#FFFFFF',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: '22px',
+              fontWeight: 700,
+              boxShadow: '0 4px 10px rgba(37, 99, 235, 0.25)',
+              flexShrink: 0,
+            }}
+          >
+            {userInitials}
+          </div>
+
+          <div style={{ flex: 1, minWidth: '200px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <h2 style={{ fontSize: '18px', fontWeight: 700, color: '#172B4D', margin: 0 }}>
+                {name || user?.name || 'Administrator'}
+              </h2>
+              <StatusBadge status="Active" />
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginTop: '6px', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: '#64748B' }}>
+                <Shield size={14} style={{ color: '#2563EB' }} />
+                <span>{user?.role || 'System Administrator'}</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: '#64748B' }}>
+                <Mail size={14} style={{ color: '#64748B' }} />
+                <span>{email || user?.email || 'admin@geomak.ae'}</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: '#64748B' }}>
+                <span style={{ fontFamily: 'monospace', backgroundColor: '#F1F5F9', padding: '1px 6px', borderRadius: '4px', fontWeight: 600, color: '#2563EB' }}>
+                  @{username || user?.username || 'admin'}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      {/* Account Credentials Card (Read-Only: Name, Username, Email) */}
+      <Card
+        title="Personal & Access Information"
+        subtitle="Primary account credentials and communication email (Read-only)"
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div className="responsive-form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+            {/* 1. Name (Non-editable) */}
+            <div>
+              <Input
+                label="Full Name"
+                value={name || user?.name || ''}
+                disabled
+                readOnly
+                placeholder="Full Name"
+              />
+              <span style={{ fontSize: '11px', color: '#64748B', marginTop: '-8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <Lock size={11} style={{ color: '#94A3B8' }} /> Administrator profile name (Non-editable)
+              </span>
+            </div>
+
+            {/* 2. Username (Non-editable) */}
+            <div>
+              <Input
+                label="Login Username"
+                value={username || user?.username || ''}
+                disabled
+                readOnly
+                placeholder="Login Username"
+              />
+              <span style={{ fontSize: '11px', color: '#64748B', marginTop: '-8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <Lock size={11} style={{ color: '#94A3B8' }} /> Assigned system identifier used to log in
+              </span>
+            </div>
+          </div>
+
+          {/* 3. Mail (Non-editable) */}
+          <div>
+            <Input
+              label="Corporate Email Address"
+              type="email"
+              value={email || user?.email || ''}
+              disabled
+              readOnly
+              placeholder="Corporate Email Address"
+            />
+            <span style={{ fontSize: '11px', color: '#64748B', marginTop: '-8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <Lock size={11} style={{ color: '#94A3B8' }} /> Corporate email address (Non-editable — set during creation)
+            </span>
+          </div>
+        </div>
+      </Card>
+
+      {/* 4. Password Card (Editable) */}
+      <Card
+        title="Change Password"
+        subtitle="Enter a new password below to update your login credentials."
+      >
+        <form onSubmit={handleUpdatePassword} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {/* Set New Password */}
+          <div className="responsive-form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+            <div>
+              <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
+                Change To New Password *
+              </label>
+              <div style={{ position: 'relative' }}>
+                <input
+                  type={showNewPassword ? 'text' : 'password'}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Enter new password"
+                  style={{
+                    width: '100%',
+                    padding: '8px 38px 8px 12px',
+                    borderRadius: '6px',
+                    border: '1px solid #CBD5E1',
+                    fontSize: '13px',
+                    backgroundColor: '#FFFFFF',
+                    color: '#1E293B',
+                    boxSizing: 'border-box',
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPassword(!showNewPassword)}
+                  title={showNewPassword ? 'Hide password' : 'Show password'}
+                  style={{
+                    position: 'absolute',
+                    right: '10px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    color: '#64748B',
+                    padding: 0,
+                    display: 'flex',
+                    alignItems: 'center',
+                  }}
+                >
+                  {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
+                Confirm New Password *
+              </label>
+              <div style={{ position: 'relative' }}>
+                <input
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Re-type new password"
+                  style={{
+                    width: '100%',
+                    padding: '8px 38px 8px 12px',
+                    borderRadius: '6px',
+                    border: '1px solid #CBD5E1',
+                    fontSize: '13px',
+                    backgroundColor: '#FFFFFF',
+                    color: '#1E293B',
+                    boxSizing: 'border-box',
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  title={showConfirmPassword ? 'Hide password' : 'Show password'}
+                  style={{
+                    position: 'absolute',
+                    right: '10px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    color: '#64748B',
+                    padding: 0,
+                    display: 'flex',
+                    alignItems: 'center',
+                  }}
+                >
+                  {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Action Buttons */}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '6px' }}>
+            <Button
+              type="submit"
+              variant="primary"
+              icon={<Save size={16} />}
+            >
+              Update Password
+            </Button>
+          </div>
+        </form>
+      </Card>
+    </div>
+  );
+};
+
+export default ProfilePage;
