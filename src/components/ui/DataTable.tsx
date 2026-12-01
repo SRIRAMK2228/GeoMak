@@ -13,6 +13,7 @@ export interface DataTableProps<T> {
   emptyMessage?: string;
   pageSize?: number;
   actions?: (row: T) => React.ReactNode;
+  compact?: boolean;
 }
 
 export function DataTable<T extends Record<string, any>>({
@@ -25,6 +26,7 @@ export function DataTable<T extends Record<string, any>>({
   emptyMessage = 'No records found',
   pageSize = 10,
   actions,
+  compact = false,
 }: DataTableProps<T>) {
   const safeData = Array.isArray(data) ? data : [];
   const safeColumns = Array.isArray(columns) ? columns : [];
@@ -151,8 +153,8 @@ export function DataTable<T extends Record<string, any>>({
                   key={String(col.key)}
                   onClick={() => col.sortable !== false && handleSort(col.key)}
                   style={{
-                    padding: '10px 16px',
-                    fontSize: '12px',
+                    padding: compact ? '8px 8px' : '10px 16px',
+                    fontSize: compact ? '11px' : '12px',
                     fontWeight: 600,
                     textTransform: 'uppercase',
                     color: '#64748B',
@@ -179,14 +181,14 @@ export function DataTable<T extends Record<string, any>>({
               {actions && (
                 <th
                   style={{
-                    padding: '10px 16px',
-                    fontSize: '12px',
+                    padding: compact ? '8px 8px' : '10px 16px',
+                    fontSize: compact ? '11px' : '12px',
                     fontWeight: 600,
                     textTransform: 'uppercase',
                     color: '#64748B',
                     letterSpacing: '0.04em',
                     textAlign: 'right',
-                    width: '100px',
+                    width: compact ? '70px' : '100px',
                   }}
                 >
                   Actions
@@ -227,7 +229,8 @@ export function DataTable<T extends Record<string, any>>({
                     borderBottom: '1px solid #E2E8F0',
                     cursor: onRowClick ? 'pointer' : 'default',
                     transition: 'background-color 100ms ease',
-                    height: '44px',
+                    height: compact ? 'auto' : '44px',
+                    minHeight: compact ? '36px' : '44px',
                   }}
                   onMouseEnter={(e) => {
                     e.currentTarget.style.backgroundColor = '#F8FAFC';
@@ -242,10 +245,11 @@ export function DataTable<T extends Record<string, any>>({
                       <td
                         key={String(col.key)}
                         style={{
-                          padding: '10px 16px',
-                          fontSize: '13px',
+                          padding: compact ? '8px 8px' : '10px 16px',
+                          fontSize: compact ? '12px' : '13px',
                           color: '#172B4D',
-                          whiteSpace: 'nowrap',
+                          whiteSpace: col.whiteSpace || (compact ? 'normal' : 'nowrap'),
+                          width: col.width,
                         }}
                       >
                         {col.render ? (
@@ -266,9 +270,10 @@ export function DataTable<T extends Record<string, any>>({
                   {actions && (
                     <td
                       style={{
-                        padding: '10px 16px',
+                        padding: compact ? '8px 8px' : '10px 16px',
                         textAlign: 'right',
                         whiteSpace: 'nowrap',
+                        width: compact ? '70px' : '100px',
                       }}
                       onClick={(e) => e.stopPropagation()}
                     >

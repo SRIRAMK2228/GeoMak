@@ -11,7 +11,7 @@ import {
   CreditCard,
   FileText,
 } from 'lucide-react';
-import { License } from '../../types';
+import { License, TableColumn } from '../../types';
 import DataTable from '../../components/ui/DataTable';
 import StatusBadge from '../../components/ui/StatusBadge';
 import { Card, KPICard } from '../../components/ui/Card';
@@ -292,8 +292,8 @@ export const LicensesPage: React.FC = () => {
   const [authorityCategory, setAuthorityCategory] = useState<string>('');
   const [authorityLocation, setAuthorityLocation] = useState<string>('');
 
-  const defaultIssue = new Date().toISOString().split('T')[0];
-  const defaultExpiry = '2027-12-31';
+  const defaultIssue = '';
+  const defaultExpiry = '';
 
   // Form State
   const [formData, setFormData] = useState<Partial<License>>({
@@ -310,10 +310,8 @@ export const LicensesPage: React.FC = () => {
 
   // Real-time synchronization of Operational Status based on dates
   useEffect(() => {
-    if (formData.expiryDate) {
-      const calculated = computeLicenseStatus(formData.issueDate, formData.expiryDate);
-      setFormData((prev) => (prev.status !== calculated ? { ...prev, status: calculated } : prev));
-    }
+    const calculated = computeLicenseStatus(formData.issueDate, formData.expiryDate);
+    setFormData((prev) => (prev.status !== calculated ? { ...prev, status: calculated } : prev));
   }, [formData.issueDate, formData.expiryDate]);
 
   const statusMeta = getLicenseStatusMeta(formData.issueDate, formData.expiryDate);
@@ -321,7 +319,6 @@ export const LicensesPage: React.FC = () => {
   const activeCount = licenseList.filter((l) => l.status === 'Active').length;
   const expiringCount = licenseList.filter((l) => l.status === 'Expiring Soon').length;
   const expiredCount = licenseList.filter((l) => l.status === 'Expired').length;
-  const totalCost = licenseList.reduce((acc, l) => acc + (l.cost || 0), 0);
 
   const filteredLicenses = useMemo(() => {
     if (activeTab === 'All') return licenseList;
@@ -343,18 +340,16 @@ export const LicensesPage: React.FC = () => {
     setCustomJurisdiction('');
     setAuthorityCategory('');
     setAuthorityLocation('');
-    const todayStr = new Date().toISOString().split('T')[0];
-    const initialExpiry = '2027-12-31';
     setFormData({
       licenseName: '',
       licenseNumber: '',
       type: 'Mainland (Onshore)',
       issuingAuthority: '',
-      issueDate: todayStr,
-      expiryDate: initialExpiry,
+      issueDate: '',
+      expiryDate: '',
       entity: '',
       cost: undefined,
-      status: computeLicenseStatus(todayStr, initialExpiry),
+      status: computeLicenseStatus('', ''),
     });
     setIsAddModalOpen(true);
   };
@@ -378,8 +373,8 @@ export const LicensesPage: React.FC = () => {
     }
 
     const hierarchy = findAuthorityHierarchy(lic.issuingAuthority || '');
-    setAuthorityCategory(hierarchy.category || 'Mainland Authorities (Emirate-Level)');
-    setAuthorityLocation(hierarchy.location || 'Dubai');
+    setAuthorityCategory(hierarchy.category || '');
+    setAuthorityLocation(hierarchy.location || '');
 
     const calculatedStatus = computeLicenseStatus(lic.issueDate, lic.expiryDate);
     setFormData({ ...lic, status: calculatedStatus, entity: lic.entity || 'GeoMak' });
@@ -395,13 +390,6 @@ export const LicensesPage: React.FC = () => {
     setFormError(null);
     if (!formData.licenseName || !formData.licenseName.trim() || !formData.licenseNumber || !formData.licenseNumber.trim() || !formData.expiryDate) {
       const msg = 'Please fill out all required license information.';
-      setFormError(msg);
-      alert(msg);
-      return;
-    }
-
-    if (!formData.issuingAuthority) {
-      const msg = 'Please select an Issuing Authority.';
       setFormError(msg);
       alert(msg);
       return;
@@ -474,11 +462,11 @@ export const LicensesPage: React.FC = () => {
         licenseName: formData.licenseName.trim(),
         licenseNumber: formData.licenseNumber.trim(),
         type: finalJurisdiction || 'Mainland (Onshore)',
-        issuingAuthority: formData.issuingAuthority || 'Department of Economic Development',
-        issueDate: formData.issueDate || new Date().toISOString().split('T')[0],
-        expiryDate: formData.expiryDate || '2027-12-31',
+        issuingAuthority: formData.issuingAuthority || '',
+        issueDate: formData.issueDate || '',
+        expiryDate: formData.expiryDate || '',
         entity: formData.entity || 'GeoMak',
-        cost: Number(formData.cost) || 12000,
+        cost: 0,
         status: calculatedStatus,
       };
       const res = await api.createLicenseResult(newLicense);
@@ -512,16 +500,28 @@ export const LicensesPage: React.FC = () => {
     }
   };
 
-  const columns = [
+  const columns: TableColumn<License>[] = [
     {
       key: 'licenseName',
       label: 'License Designation',
+      width: '26%',
+      whiteSpace: 'normal',
       render: (val: string, row: License) => (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Building2 size={16} style={{ color: '#2563EB', flexShrink: 0 }} />
-          <div>
-            <div style={{ fontWeight: 600, color: '#172B4D' }}>{val}</div>
-            <div style={{ fontSize: '11px', color: '#8993A4', fontFamily: 'monospace' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px' }}>
+          <Building2 size={14} style={{ color: '#2563EB', flexShrink: 0, marginTop: '2px' }} />
+          <div style={{ minWidth: 0 }}>
+            <div
+              style={{
+                fontWeight: 600,
+                color: '#172B4D',
+                fontSize: '12px',
+                lineHeight: '1.25',
+                wordBreak: 'break-word',
+              }}
+            >
+              {val}
+            </div>
+            <div style={{ fontSize: '10px', color: '#8993A4', fontFamily: 'monospace', marginTop: '1px' }}>
               {row.licenseNumber}
             </div>
           </div>
@@ -530,39 +530,71 @@ export const LicensesPage: React.FC = () => {
     },
     {
       key: 'type',
-      label: 'Jurisdiction Category',
+      label: 'Jurisdiction',
+      width: '14%',
+      whiteSpace: 'normal',
       render: (val: string) => (
         <span
           style={{
-            fontSize: '11px',
-            padding: '2px 8px',
+            fontSize: '10px',
+            padding: '2px 6px',
             borderRadius: '4px',
             backgroundColor: '#F1F5F9',
             color: '#475569',
             fontWeight: 500,
+            display: 'inline-block',
+            lineHeight: '1.2',
           }}
         >
           {val}
         </span>
       ),
     },
-    { key: 'issuingAuthority', label: 'Issuing Authority' },
-    { key: 'entity', label: 'Registered Legal Entity' },
     {
-      key: 'cost',
-      label: 'Annual Fee',
-      render: (val: number) => (
-        <span style={{ fontWeight: 600, color: '#172B4D' }}>{formatCurrency(val)}</span>
+      key: 'issuingAuthority',
+      label: 'Issuing Authority',
+      width: '24%',
+      whiteSpace: 'normal',
+      render: (val: string) => (
+        <div
+          style={{
+            fontSize: '11px',
+            color: '#334155',
+            lineHeight: '1.25',
+            wordBreak: 'break-word',
+          }}
+        >
+          {val || '—'}
+        </div>
+      ),
+    },
+    {
+      key: 'entity',
+      label: 'Entity',
+      width: '11%',
+      whiteSpace: 'nowrap',
+      render: (val: string) => (
+        <span style={{ fontSize: '11px', color: '#334155', fontWeight: 500 }}>
+          {val || '—'}
+        </span>
       ),
     },
     {
       key: 'expiryDate',
-      label: 'Renewal Date',
-      render: (val: string) => <span style={{ fontWeight: 500 }}>{formatDate(val)}</span>,
+      label: 'Expiry Date',
+      width: '12%',
+      whiteSpace: 'nowrap',
+      render: (val: string) => (
+        <span style={{ fontSize: '11px', fontWeight: 500 }}>
+          {formatDate(val)}
+        </span>
+      ),
     },
     {
       key: 'status',
       label: 'Status',
+      width: '13%',
+      whiteSpace: 'nowrap',
       render: (val: string) => <StatusBadge status={val} />,
     },
   ];
@@ -641,12 +673,6 @@ export const LicensesPage: React.FC = () => {
           icon={<Clock size={18} />}
           color="amber"
         />
-        <KPICard
-          title="Total Annual Gov Fees"
-          value={formatCurrency(totalCost)}
-          icon={<CreditCard size={18} />}
-          color="amber"
-        />
       </div>
 
       {/* Filter Tabs */}
@@ -701,13 +727,14 @@ export const LicensesPage: React.FC = () => {
 
       {/* Licenses DataTable */}
       <DataTable
+        compact
         columns={columns}
         data={filteredLicenses}
         searchPlaceholder="Search licenses by name, number, authority, entity..."
         searchFields={['licenseName', 'licenseNumber', 'type', 'issuingAuthority', 'entity']}
         onRowClick={handleOpenView}
         actions={(lic) => (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '6px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '4px' }}>
             <button
               onClick={() => handleOpenView(lic)}
               title="View License"
@@ -716,11 +743,11 @@ export const LicensesPage: React.FC = () => {
                 border: 'none',
                 color: '#64748B',
                 cursor: 'pointer',
-                padding: '4px',
+                padding: '3px',
                 borderRadius: '4px',
               }}
             >
-              <Eye size={15} />
+              <Eye size={14} />
             </button>
             <button
               onClick={() => handleOpenEdit(lic)}
@@ -730,11 +757,11 @@ export const LicensesPage: React.FC = () => {
                 border: 'none',
                 color: '#2563EB',
                 cursor: 'pointer',
-                padding: '4px',
+                padding: '3px',
                 borderRadius: '4px',
               }}
             >
-              <Edit2 size={15} />
+              <Edit2 size={14} />
             </button>
             <button
               onClick={() => setDeleteTarget(lic)}
@@ -744,11 +771,11 @@ export const LicensesPage: React.FC = () => {
                 border: 'none',
                 color: '#DC4444',
                 cursor: 'pointer',
-                padding: '4px',
+                padding: '3px',
                 borderRadius: '4px',
               }}
             >
-              <Trash2 size={15} />
+              <Trash2 size={14} />
             </button>
           </div>
         )}
@@ -854,7 +881,6 @@ export const LicensesPage: React.FC = () => {
             {/* Level 1: Category */}
             <SelectInput
               label="1. Authority Category"
-              required
               value={authorityCategory}
               onChange={(e) => {
                 const cat = e.target.value;
@@ -1000,63 +1026,45 @@ export const LicensesPage: React.FC = () => {
               onChange={(e) => setFormData({ ...formData, expiryDate: e.target.value })}
             />
           </div>
-          <div className="responsive-form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-            <Input
-              label="Annual Renewal Fee (AED)"
-              type="number"
-              value={formData.cost !== undefined && formData.cost !== null ? String(formData.cost) : ''}
-              onChange={(e) => setFormData({ ...formData, cost: e.target.value === '' ? undefined : Number(e.target.value) })}
-              placeholder="e.g. 15000"
-            />
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
-                <label style={{ fontSize: '12px', fontWeight: 600, color: '#172B4D' }}>
-                  Operational Status
-                </label>
-                <span
-                  style={{
-                    fontSize: '11px',
-                    fontWeight: 600,
-                    color: '#0284C7',
-                    backgroundColor: '#E0F2FE',
-                    padding: '1px 6px',
-                    borderRadius: '4px',
-                  }}
-                >
-                  ⚡ Auto-calculated
-                </span>
-              </div>
-              <SelectInput
-                value={formData.status || statusMeta.status}
-                onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
-                options={[
-                  { value: 'Active', label: 'Active & Valid' },
-                  { value: 'Expiring Soon', label: 'Expiring Soon (< 90 Days)' },
-                  { value: 'Pending Renewal', label: 'Renewal Application In Progress' },
-                  { value: 'Expired', label: 'Expired' },
-                ]}
-              />
-              <div
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+              <label style={{ fontSize: '12px', fontWeight: 600, color: '#172B4D' }}>
+                Operational Status
+              </label>
+              <span
                 style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  marginTop: '6px',
-                  padding: '6px 10px',
-                  backgroundColor: statusMeta.bgColor,
-                  border: `1px solid ${statusMeta.borderColor}`,
-                  borderRadius: '6px',
                   fontSize: '11px',
+                  fontWeight: 600,
+                  color: '#0284C7',
+                  backgroundColor: '#E0F2FE',
+                  padding: '1px 6px',
+                  borderRadius: '4px',
                 }}
               >
-                <StatusBadge status={statusMeta.status} />
-                <span style={{ fontWeight: 600, color: statusMeta.color }}>
-                  {statusMeta.badgeText}:
-                </span>
-                <span style={{ color: '#475569' }}>
-                  {statusMeta.detail}
-                </span>
-              </div>
+                ⚡ Auto-calculated
+              </span>
+            </div>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '8px 12px',
+                backgroundColor: statusMeta.bgColor,
+                border: `1px solid ${statusMeta.borderColor}`,
+                borderRadius: '6px',
+                fontSize: '12px',
+                minHeight: '38px',
+                boxSizing: 'border-box',
+              }}
+            >
+              <StatusBadge status={statusMeta.status} />
+              <span style={{ fontWeight: 600, color: statusMeta.color }}>
+                {statusMeta.badgeText}:
+              </span>
+              <span style={{ color: '#475569' }}>
+                {statusMeta.detail}
+              </span>
             </div>
           </div>
         </div>
@@ -1110,12 +1118,6 @@ export const LicensesPage: React.FC = () => {
                 <span style={{ color: '#64748B' }}>Issuing Authority:</span>
                 <div style={{ fontWeight: 600, color: '#172B4D', marginTop: '2px' }}>
                   {selectedLicense.issuingAuthority}
-                </div>
-              </div>
-              <div>
-                <span style={{ color: '#64748B' }}>Annual Renewal Fee:</span>
-                <div style={{ fontWeight: 600, color: '#172B4D', marginTop: '2px' }}>
-                  {formatCurrency(selectedLicense.cost)}
                 </div>
               </div>
               <div>

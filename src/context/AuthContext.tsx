@@ -47,8 +47,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (token) {
       api.getCurrentUser().then((res) => {
         if (res.ok && res.data?.user) {
-          setUser(res.data.user);
-          saveToStorage('prodesk_auth_user', res.data.user);
+          const savedProfile = loadFromStorage<{ username?: string; name?: string; email?: string }>(
+            'prodesk_admin_profile',
+            null
+          );
+          const mergedUser = {
+            ...res.data.user,
+            ...(savedProfile?.name ? { name: savedProfile.name } : {}),
+            ...(savedProfile?.username ? { username: savedProfile.username } : {}),
+            ...(savedProfile?.email ? { email: savedProfile.email } : {}),
+          };
+          setUser(mergedUser);
+          saveToStorage('prodesk_auth_user', mergedUser);
         } else if (res.status === 401 || res.status === 403) {
           setUser(null);
           clearStoredAuthSession(false);
@@ -80,8 +90,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
     }
 
+    const savedProfile = loadFromStorage<{ username?: string; name?: string; email?: string }>(
+      'prodesk_admin_profile',
+      null
+    );
+    const customUsername = savedProfile?.username?.toLowerCase();
+    const customEmail = savedProfile?.email?.toLowerCase();
+    const currentUserUsername = user?.username?.toLowerCase();
+    const currentUserEmail = user?.email?.toLowerCase();
+
     const isMasterAdmin =
       username === MASTER_ADMIN_USERNAME ||
+      (customUsername && username === customUsername) ||
+      (customEmail && username === customEmail) ||
+      (currentUserUsername && username === currentUserUsername) ||
+      (currentUserEmail && username === currentUserEmail) ||
       username === 'admin@geomak.ae' ||
       username === 'admin@prodesk.ae';
 
@@ -98,9 +121,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setStoredAuthToken(loginRes.data.accessToken, loginRes.data.expiresAt);
       const adminUser: AuthUser = loginRes.data.user || {
         id: 'admin-master',
-        username: 'admin',
-        name: 'Admin User',
-        email: 'admin@geomak.ae',
+        username: savedProfile?.username || 'admin',
+        name: savedProfile?.name || 'Admin User',
+        email: savedProfile?.email || 'admin@geomak.ae',
         role: 'System Administrator',
         status: 'Active',
       };
@@ -133,14 +156,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const updated = { ...user, ...updatedData };
     setUser(updated);
     saveToStorage('prodesk_auth_user', updated);
-    if (user.username === 'admin') {
-      const profileData = {
-        name: updated.name,
-        email: updated.email,
-      };
-      saveToStorage('prodesk_admin_profile', profileData);
-      api.updateSettings({ admin_profile: profileData }).catch(() => {});
-    }
+    const profileData = {
+      name: updated.name,
+      username: updated.username,
+      email: updated.email,
+    };
+    saveToStorage('prodesk_admin_profile', profileData);
+    api.updateSettings({ admin_profile: profileData }).catch(() => {});
   };
 
   return (

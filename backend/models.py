@@ -71,27 +71,7 @@ class Employee(Base):
     health_insurance_card_number = Column(String(100), nullable=True)
     health_insurance_members = Column(Integer, default=1)
 
-    # 7. Tenancy Contract
-    tenancy_contract_number = Column(String(100), nullable=True)
-    tenancy_landlord_name = Column(String(255), nullable=True)
-    tenancy_property_address = Column(String(255), nullable=True)
-    tenancy_start_date = Column(String(50), nullable=True)
-    tenancy_end_date = Column(String(50), nullable=True)
-    tenancy_ejari_number = Column(String(100), nullable=True)
-    tenancy_annual_rent = Column(String(50), nullable=True)
-
-    # 8. Vehicle Fleet
-    vehicle_plate_number = Column(String(50), nullable=True)
-    vehicle_make = Column(String(100), nullable=True)
-    vehicle_model = Column(String(100), nullable=True)
-    vehicle_year = Column(String(20), nullable=True)
-    vehicle_color = Column(String(50), nullable=True)
-    vehicle_chassis_number = Column(String(100), nullable=True)
-    vehicle_registration_expiry = Column(String(50), nullable=True)
-    vehicle_insurance_expiry = Column(String(50), nullable=True)
-    vehicle_mulkiya_number = Column(String(100), nullable=True)
-
-    # 9. ILOE Insurance
+    # 7. ILOE Insurance
     iloe_expiry = Column(String(50), nullable=True)
 
     avatar = Column(String(255), nullable=True)

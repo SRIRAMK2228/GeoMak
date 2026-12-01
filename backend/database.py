@@ -227,6 +227,48 @@ def run_safe_migrations(target_engine=None) -> bool:
         is_postgres = "postgres" in eng.dialect.name.lower()
 
         with eng.begin() as conn:
+            # Safely drop any legacy vehicle tables if they exist
+            try:
+                conn.execute(text('DROP TABLE IF EXISTS "vehicle_details" CASCADE'))
+                conn.execute(text('DROP TABLE IF EXISTS "vehicles" CASCADE'))
+                conn.execute(text('DROP TABLE IF EXISTS "vehicle_fleet" CASCADE'))
+                conn.execute(text('DROP TABLE IF EXISTS "tenancy_details" CASCADE'))
+                conn.execute(text('DROP TABLE IF EXISTS "tenancy_contracts" CASCADE'))
+                conn.execute(text('DROP TABLE IF EXISTS "tenancy" CASCADE'))
+            except Exception as drop_err:
+                logger.debug(f"Vehicle/Tenancy table cleanup notice: {drop_err}")
+
+            # Safely drop vehicle & tenancy columns from employees table if present
+            if "employees" in existing_tables:
+                try:
+                    existing_cols = {c["name"] for c in inspector.get_columns("employees")}
+                    cleanup_cols = [
+                        "vehicle_plate_number",
+                        "vehicle_make",
+                        "vehicle_model",
+                        "vehicle_year",
+                        "vehicle_color",
+                        "vehicle_chassis_number",
+                        "vehicle_registration_expiry",
+                        "vehicle_insurance_expiry",
+                        "vehicle_mulkiya_number",
+                        "tenancy_contract_number",
+                        "tenancy_landlord_name",
+                        "tenancy_property_address",
+                        "tenancy_start_date",
+                        "tenancy_end_date",
+                        "tenancy_ejari_number",
+                        "tenancy_annual_rent",
+                    ]
+                    for c_col in cleanup_cols:
+                        if c_col in existing_cols:
+                            if is_postgres:
+                                conn.execute(text(f'ALTER TABLE "employees" DROP COLUMN IF EXISTS "{c_col}" CASCADE'))
+                            else:
+                                conn.execute(text(f'ALTER TABLE "employees" DROP COLUMN "{c_col}"'))
+                except Exception as drop_col_err:
+                    logger.debug(f"Column cleanup notice: {drop_col_err}")
+
             for table_name, columns in SAFE_COLUMN_MIGRATIONS.items():
                 if table_name not in existing_tables:
                     continue

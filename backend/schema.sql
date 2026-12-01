@@ -5,6 +5,14 @@
 --                tasks, documents, activities, app_settings
 -- ==============================================================================
 
+-- Cleanup legacy vehicle and tenancy tables if they exist
+DROP TABLE IF EXISTS vehicle_details CASCADE;
+DROP TABLE IF EXISTS vehicles CASCADE;
+DROP TABLE IF EXISTS vehicle_fleet CASCADE;
+DROP TABLE IF EXISTS tenancy_details CASCADE;
+DROP TABLE IF EXISTS tenancy_contracts CASCADE;
+DROP TABLE IF EXISTS tenancy CASCADE;
+
 CREATE TABLE IF NOT EXISTS employees (
   id VARCHAR(64) PRIMARY KEY,
   employee_id VARCHAR(32) NOT NULL UNIQUE,
@@ -55,22 +63,6 @@ CREATE TABLE IF NOT EXISTS employees (
   health_insurance_end_date VARCHAR(50) DEFAULT NULL,
   health_insurance_card_number VARCHAR(100) DEFAULT NULL,
   health_insurance_members INT DEFAULT 1,
-  tenancy_contract_number VARCHAR(100) DEFAULT NULL,
-  tenancy_landlord_name VARCHAR(255) DEFAULT NULL,
-  tenancy_property_address VARCHAR(255) DEFAULT NULL,
-  tenancy_start_date VARCHAR(50) DEFAULT NULL,
-  tenancy_end_date VARCHAR(50) DEFAULT NULL,
-  tenancy_ejari_number VARCHAR(100) DEFAULT NULL,
-  tenancy_annual_rent VARCHAR(50) DEFAULT NULL,
-  vehicle_plate_number VARCHAR(50) DEFAULT NULL,
-  vehicle_make VARCHAR(100) DEFAULT NULL,
-  vehicle_model VARCHAR(100) DEFAULT NULL,
-  vehicle_year VARCHAR(20) DEFAULT NULL,
-  vehicle_color VARCHAR(50) DEFAULT NULL,
-  vehicle_chassis_number VARCHAR(100) DEFAULT NULL,
-  vehicle_registration_expiry VARCHAR(50) DEFAULT NULL,
-  vehicle_insurance_expiry VARCHAR(50) DEFAULT NULL,
-  vehicle_mulkiya_number VARCHAR(100) DEFAULT NULL,
   iloe_expiry VARCHAR(50) DEFAULT NULL,
   avatar VARCHAR(255) DEFAULT NULL,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,

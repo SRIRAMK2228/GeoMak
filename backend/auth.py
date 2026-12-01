@@ -313,6 +313,7 @@ def get_admin_profile(db: Session) -> Dict[str, str]:
             parsed = json.loads(row.value)
             if isinstance(parsed, dict):
                 default_profile["name"] = str(parsed.get("name") or default_profile["name"])
+                default_profile["username"] = str(parsed.get("username") or default_profile["username"])
                 default_profile["email"] = str(parsed.get("email") or default_profile["email"])
     except Exception:
         pass

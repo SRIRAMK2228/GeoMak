@@ -184,7 +184,14 @@ def login_admin(payload: schemas.LoginRequest, request: Request, response: Respo
             detail="Username must contain lowercase letters only! Capital letters are not allowed.",
         )
 
-    if username not in ALLOWED_ADMIN_USERNAMES:
+    admin_profile = get_admin_profile(db)
+    allowed_usernames = set(ALLOWED_ADMIN_USERNAMES)
+    if admin_profile.get("username"):
+        allowed_usernames.add(admin_profile["username"].lower())
+    if admin_profile.get("email"):
+        allowed_usernames.add(admin_profile["email"].lower())
+
+    if username.lower() not in allowed_usernames:
         record_failed_login(client_ip)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

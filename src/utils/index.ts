@@ -37,7 +37,7 @@ export function formatDate(date: string): string {
       const year = isoMatch[1].replace('+', '').slice(0, 4);
       const month = isoMatch[2].padStart(2, '0');
       const day = isoMatch[3].padStart(2, '0');
-      return `${day} - ${month} - ${year}`;
+      return `${day}-${month}-${year}`;
     }
 
     // If it matches DD-MM-YYYY or DD/MM/YYYY
@@ -46,12 +46,12 @@ export function formatDate(date: string): string {
       const day = dmyMatch[1].padStart(2, '0');
       const month = dmyMatch[2].padStart(2, '0');
       const year = dmyMatch[3];
-      return `${day} - ${month} - ${year}`;
+      return `${day}-${month}-${year}`;
     }
 
     const parsed = parseISO(trimmed);
     if (!isNaN(parsed.getTime())) {
-      return format(parsed, 'dd - MM - yyyy');
+      return format(parsed, 'dd-MM-yyyy');
     }
     return trimmed;
   } catch {
@@ -67,7 +67,7 @@ export function formatDateTime(date: string): string {
   try {
     const parsed = parseISO(trimmed);
     if (!isNaN(parsed.getTime())) {
-      return format(parsed, 'dd - MM - yyyy, HH:mm');
+      return format(parsed, 'dd-MM-yyyy, HH:mm');
     }
     return formatDate(trimmed);
   } catch {

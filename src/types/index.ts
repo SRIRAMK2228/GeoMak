@@ -234,6 +234,7 @@ export interface TableColumn<T> {
   label: string;
   sortable?: boolean;
   width?: string;
+  whiteSpace?: 'normal' | 'nowrap';
   render?: (value: any, row: T) => React.ReactNode;
 }
 

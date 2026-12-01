@@ -44,9 +44,9 @@ const SectionHeader: React.FC<{
   number: number;
   isOpen: boolean;
   onToggle: () => void;
-}> = ({ icon, title, subtitle, color, number, isOpen, onToggle }) => (
-  <button
-    type="button"
+  onClear?: () => void;
+}> = ({ icon, title, subtitle, color, number, isOpen, onToggle, onClear }) => (
+  <div
     onClick={onToggle}
     style={{
       display: 'flex',
@@ -59,6 +59,7 @@ const SectionHeader: React.FC<{
       cursor: 'pointer',
       width: '100%',
       textAlign: 'left',
+      boxSizing: 'border-box',
     }}
   >
     <div
@@ -83,10 +84,32 @@ const SectionHeader: React.FC<{
       <div style={{ fontSize: '13px', fontWeight: 700, color: '#172B4D' }}>{title}</div>
       {subtitle && <div style={{ fontSize: '11px', color: '#64748B' }}>{subtitle}</div>}
     </div>
-    <div style={{ color: '#94A3B8' }}>
+    {onClear && (
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onClear();
+        }}
+        style={{
+          padding: '4px 10px',
+          fontSize: '11px',
+          fontWeight: 600,
+          color: color,
+          backgroundColor: '#FFFFFF',
+          border: `1px solid ${color}40`,
+          borderRadius: '6px',
+          cursor: 'pointer',
+          flexShrink: 0,
+        }}
+      >
+        Clear
+      </button>
+    )}
+    <div style={{ color: '#94A3B8', display: 'flex', alignItems: 'center' }}>
       {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
     </div>
-  </button>
+  </div>
 );
 
 /* ------------------------------------------------------------------ */
@@ -189,19 +212,19 @@ export const EmployeesPage: React.FC = () => {
               ...(localMatch || {}),
               ...emp,
               id: String(emp.id || localMatch?.id || Date.now()),
-              employeeId: emp.employeeId || emp.employee_id || localMatch?.employeeId || 'EMP-001',
+              employeeId: emp.employeeId || emp.employee_id || localMatch?.employeeId || '',
               firstName: emp.firstName || emp.first_name || localMatch?.firstName || '',
               lastName: emp.lastName || emp.last_name || localMatch?.lastName || '',
               email: emp.email || localMatch?.email || '',
               phone: emp.phone || localMatch?.phone || '',
-              department: emp.department || localMatch?.department || 'Administration',
-              designation: emp.designation || localMatch?.designation || 'Staff',
-              nationality: emp.nationality || localMatch?.nationality || 'UAE',
-              joinDate: emp.joinDate || emp.join_date || localMatch?.joinDate || new Date().toISOString().split('T')[0],
+              department: emp.department || localMatch?.department || '',
+              designation: emp.designation || localMatch?.designation || '',
+              nationality: emp.nationality || localMatch?.nationality || '',
+              joinDate: emp.joinDate || emp.join_date || localMatch?.joinDate || '',
               status: emp.status || localMatch?.status || 'Active',
               dateOfBirth: emp.dateOfBirth || emp.date_of_birth || localMatch?.dateOfBirth || '',
-              gender: emp.gender || localMatch?.gender || 'Male',
-              maritalStatus: emp.maritalStatus || emp.marital_status || localMatch?.maritalStatus || 'Single',
+              gender: emp.gender || localMatch?.gender || '',
+              maritalStatus: emp.maritalStatus || emp.marital_status || localMatch?.maritalStatus || '',
               emergencyContactName: emp.emergencyContactName || emp.emergency_contact_name || localMatch?.emergencyContactName || '',
               emergencyContactPhone: emp.emergencyContactPhone || emp.emergency_contact_phone || localMatch?.emergencyContactPhone || '',
               passportNumber: emp.passportNumber || emp.passport_number || localMatch?.passportNumber || '',
@@ -306,20 +329,21 @@ export const EmployeesPage: React.FC = () => {
 
   // Form State
   const emptyForm: Partial<Employee> = {
+    employeeId: '',
     firstName: '',
     lastName: '',
     email: '',
     phone: '',
-    department: 'Administration',
+    department: '',
     designation: '',
     nationality: '',
-    joinDate: new Date().toISOString().split('T')[0],
+    joinDate: '',
     dateOfBirth: '',
-    gender: 'Male',
-    maritalStatus: 'Single',
+    gender: '',
+    maritalStatus: '',
     emergencyContactName: '',
     emergencyContactPhone: '',
-    status: 'Active',
+    status: '' as any,
     passportNumber: '',
     passportIssueDate: '',
     passportExpiry: '',
@@ -345,14 +369,14 @@ export const EmployeesPage: React.FC = () => {
     tradeLicenseAuthority: '',
     tradeLicenseIssueDate: '',
     tradeLicenseExpiry: '',
-    tradeLicenseType: 'Trade License',
+    tradeLicenseType: '',
     healthInsuranceProvider: '',
     healthInsurancePolicyNumber: '',
     healthInsurancePlanType: '',
     healthInsuranceStartDate: '',
     healthInsuranceEndDate: '',
     healthInsuranceCardNumber: '',
-    healthInsuranceMembers: 1,
+    healthInsuranceMembers: undefined,
     tenancyContractNumber: '',
     tenancyLandlordName: '',
     tenancyPropertyAddress: '',
@@ -480,12 +504,12 @@ export const EmployeesPage: React.FC = () => {
       id: existingIdx >= 0 ? visas[existingIdx].id : `visa-${empId || Date.now()}`,
       employeeId: empId,
       employeeName,
-      visaType: emp.visaType ? (emp.visaType.includes('Visa') ? emp.visaType : `${emp.visaType} Visa`) : 'Employment Visa',
+      visaType: emp.visaType ? (emp.visaType.includes('Visa') ? emp.visaType : `${emp.visaType} Visa`) : '',
       visaNumber: emp.visaNumber?.trim() || emp.visaFileNumber?.trim() || emp.visaUidNumber?.trim() || '',
-      issueDate: emp.visaIssueDate?.trim() || emp.joinDate || new Date().toISOString().split('T')[0],
+      issueDate: emp.visaIssueDate?.trim() || '',
       expiryDate: emp.visaExpiry?.trim() || '',
       status: visaStatus,
-      sponsorEntity: emp.visaSponsor?.trim() || 'GeoMak',
+      sponsorEntity: emp.visaSponsor?.trim() || '',
     };
 
     if (existingIdx >= 0) {
@@ -554,20 +578,17 @@ export const EmployeesPage: React.FC = () => {
              Boolean(p.employeeName && (p.employeeName || (p as any).employee_name || '').trim().toLowerCase() === employeeName.toLowerCase())
     );
 
-    const defaultProvider = 'Daman (National Health Insurance Company)';
-    const defaultPlan = 'Basic / Essential Benefits Plan (EBP)';
-
     const policyRecord: InsurancePolicy = {
       id: existingIdx >= 0 ? policies[existingIdx].id : `ins-${empId || Date.now()}`,
       employeeId: empId,
       employeeName,
-      provider: emp.healthInsuranceProvider?.trim() || (existingIdx >= 0 ? policies[existingIdx].provider : defaultProvider),
+      provider: emp.healthInsuranceProvider?.trim() || (existingIdx >= 0 ? policies[existingIdx].provider : ''),
       policyNumber: emp.healthInsurancePolicyNumber?.trim() || emp.healthInsuranceCardNumber?.trim() || '',
-      planType: emp.healthInsurancePlanType?.trim() || (existingIdx >= 0 ? policies[existingIdx].planType : defaultPlan),
-      startDate: emp.healthInsuranceStartDate?.trim() || emp.joinDate || (existingIdx >= 0 ? policies[existingIdx].startDate : new Date().toISOString().split('T')[0]),
+      planType: emp.healthInsurancePlanType?.trim() || (existingIdx >= 0 ? policies[existingIdx].planType : ''),
+      startDate: emp.healthInsuranceStartDate?.trim() || (existingIdx >= 0 ? policies[existingIdx].startDate : ''),
       endDate: emp.healthInsuranceEndDate?.trim() || '',
-      premium: existingIdx >= 0 && policies[existingIdx].premium ? policies[existingIdx].premium : 6000,
-      members: Number(emp.healthInsuranceMembers) || (existingIdx >= 0 ? policies[existingIdx].members : 1),
+      premium: existingIdx >= 0 && policies[existingIdx].premium ? policies[existingIdx].premium : 0,
+      members: Number(emp.healthInsuranceMembers) || (existingIdx >= 0 ? policies[existingIdx].members : 0),
       status,
     };
 
@@ -593,18 +614,22 @@ export const EmployeesPage: React.FC = () => {
 
   const handleSave = async () => {
     setFormError(null);
+    if (!formData.employeeId || !formData.employeeId.trim()) {
+      setFormError('Please enter Employee ID to register the employee.');
+      setOpenSections((prev) => ({ ...prev, personal: true }));
+      return;
+    }
     if (!formData.firstName || !formData.firstName.trim()) {
       setFormError('Please enter at least First Name to register the employee.');
       setOpenSections((prev) => ({ ...prev, personal: true }));
       return;
     }
 
+    const cleanEmpId = (formData.employeeId || '').trim();
     const cleanFirst = formData.firstName.trim();
     const cleanLast = (formData.lastName || '').trim();
     const cleanFullName = `${cleanFirst} ${cleanLast}`.trim().toLowerCase();
-    const cleanEmail =
-      (formData.email || '').trim().toLowerCase() ||
-      `${cleanFirst.toLowerCase().replace(/[^a-z0-9]/g, '')}@geomak.ae`;
+    const cleanEmail = (formData.email || '').trim().toLowerCase();
     const cleanPhone = (formData.phone || '').trim().replace(/[^0-9]/g, '');
     const cleanPassport = (formData.passportNumber || '').trim().toUpperCase();
     const cleanEmiratesId = (formData.emiratesId || '').trim().replace(/[^0-9]/g, '');
@@ -613,6 +638,7 @@ export const EmployeesPage: React.FC = () => {
     // Duplicate Check Across All Registered Employees (Reject duplicate creation)
     const duplicateEmp = employeeList.find((e) => {
       if (isEditing && selectedEmployee && e.id === selectedEmployee.id) return false;
+      const existingEmpId = (e.employeeId || '').trim().toLowerCase();
       const existingFullName = `${e.firstName || ''} ${e.lastName || ''}`.trim().toLowerCase();
       const existingEmail = (e.email || '').trim().toLowerCase();
       const existingPhone = (e.phone || '').trim().replace(/[^0-9]/g, '');
@@ -620,6 +646,7 @@ export const EmployeesPage: React.FC = () => {
       const existingEmiratesId = (e.emiratesId || '').trim().replace(/[^0-9]/g, '');
       const existingLabourCard = (e.labourCardNumber || '').trim().replace(/[^0-9]/g, '');
 
+      if (cleanEmpId && existingEmpId && existingEmpId === cleanEmpId.toLowerCase()) return true;
       if (cleanFullName && existingFullName && existingFullName === cleanFullName) return true;
       if (cleanEmail && existingEmail && existingEmail === cleanEmail) return true;
       if (cleanPassport && existingPassport && existingPassport === cleanPassport) return true;
@@ -631,13 +658,16 @@ export const EmployeesPage: React.FC = () => {
 
     if (duplicateEmp) {
       let reason = `Employee "${cleanFirst} ${cleanLast}" already exists with ID ${duplicateEmp.employeeId}.`;
+      const existingEmpId = (duplicateEmp.employeeId || '').trim().toLowerCase();
       const existingFullName = `${duplicateEmp.firstName || ''} ${duplicateEmp.lastName || ''}`.trim().toLowerCase();
       const existingEmail = (duplicateEmp.email || '').trim().toLowerCase();
       const existingPassport = (duplicateEmp.passportNumber || '').trim().toUpperCase();
       const existingEmiratesId = (duplicateEmp.emiratesId || '').trim().replace(/[^0-9]/g, '');
       const existingLabourCard = (duplicateEmp.labourCardNumber || '').trim().replace(/[^0-9]/g, '');
 
-      if (cleanFullName && existingFullName === cleanFullName) {
+      if (cleanEmpId && existingEmpId === cleanEmpId.toLowerCase()) {
+        reason = `Employee ID "${cleanEmpId}" is already registered to ${duplicateEmp.firstName} ${duplicateEmp.lastName}.`;
+      } else if (cleanFullName && existingFullName === cleanFullName) {
         reason = `Employee "${cleanFirst} ${cleanLast}" (${duplicateEmp.employeeId}) already exists.`;
       } else if (cleanEmail && existingEmail === cleanEmail) {
         reason = `Email "${cleanEmail}" is already registered to employee ${duplicateEmp.employeeId} (${duplicateEmp.firstName} ${duplicateEmp.lastName}).`;
@@ -661,6 +691,7 @@ export const EmployeesPage: React.FC = () => {
       const updatedEmp: Employee = {
         ...selectedEmployee,
         ...(formData as Employee),
+        employeeId: cleanEmpId,
         firstName: cleanFirst,
         lastName: cleanLast,
         email: cleanEmail,
@@ -699,29 +730,19 @@ export const EmployeesPage: React.FC = () => {
         }
       }
     } else {
-      // Compute sequential unique EMP-XXX ID safely even after deletions
-      let maxNum = 0;
-      for (const e of employeeList) {
-        const match = String(e.employeeId || '').match(/EMP-(\d+)/i);
-        if (match) {
-          const n = parseInt(match[1], 10);
-          if (n > maxNum) maxNum = n;
-        }
-      }
-      const newEmpId = `EMP-${String(maxNum + 1).padStart(3, '0')}`;
       const newEmp: Employee = {
         ...(emptyForm as Employee),
         ...(formData as Employee),
         id: String(Date.now()),
-        employeeId: newEmpId,
+        employeeId: cleanEmpId,
         firstName: cleanFirst,
         lastName: cleanLast,
         email: cleanEmail,
         phone: formData.phone || '',
-        department: formData.department || 'Administration',
-        designation: formData.designation || 'Staff',
-        nationality: formData.nationality || 'UAE',
-        joinDate: formData.joinDate || new Date().toISOString().split('T')[0],
+        department: formData.department || '',
+        designation: formData.designation || '',
+        nationality: formData.nationality || '',
+        joinDate: formData.joinDate || '',
         status: (formData.status as any) || 'Active',
       };
 
@@ -860,12 +881,12 @@ export const EmployeesPage: React.FC = () => {
     {
       key: 'department',
       label: 'Department',
-      render: (val: string) => val || 'Administration',
+      render: (val: string) => val || '—',
     },
     {
       key: 'designation',
       label: 'Designation',
-      render: (val: string) => val || 'Staff',
+      render: (val: string) => val || '—',
     },
     {
       key: 'nationality',
@@ -1138,6 +1159,13 @@ export const EmployeesPage: React.FC = () => {
             <div style={{ padding: '0 4px' }}>
               <div className="responsive-form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 14px' }}>
                 <Input
+                  label="Employee ID"
+                  required
+                  value={f('employeeId')}
+                  onChange={(e) => setF('employeeId', e.target.value)}
+                  placeholder="e.g. EMP-001"
+                />
+                <Input
                   label="First Name"
                   required
                   value={f('firstName')}
@@ -1155,7 +1183,7 @@ export const EmployeesPage: React.FC = () => {
                   type="email"
                   value={f('email')}
                   onChange={(e) => setF('email', e.target.value)}
-                  placeholder="e.g. mohammed@geomak.ae (auto-generated if empty)"
+                  placeholder="e.g. mohammed@geomak.ae"
                 />
                 <Input
                   label="Phone Number"
@@ -1166,9 +1194,10 @@ export const EmployeesPage: React.FC = () => {
                 />
                 <SelectInput
                   label="Department"
-                  value={f('department') || 'Administration'}
+                  value={f('department')}
                   onChange={(e) => setF('department', e.target.value)}
                   options={[
+                    { value: '', label: '-- Select Department --' },
                     { value: 'Administration', label: 'Administration' },
                     { value: 'Human Resources', label: 'Human Resources' },
                     { value: 'Finance', label: 'Finance' },
@@ -1201,18 +1230,20 @@ export const EmployeesPage: React.FC = () => {
                 />
                 <SelectInput
                   label="Gender"
-                  value={f('gender') || 'Male'}
+                  value={f('gender')}
                   onChange={(e) => setF('gender', e.target.value)}
                   options={[
+                    { value: '', label: '-- Select Gender --' },
                     { value: 'Male', label: 'Male' },
                     { value: 'Female', label: 'Female' },
                   ]}
                 />
                 <SelectInput
                   label="Marital Status"
-                  value={f('maritalStatus') || 'Single'}
+                  value={f('maritalStatus')}
                   onChange={(e) => setF('maritalStatus', e.target.value)}
                   options={[
+                    { value: '', label: '-- Select Marital Status --' },
                     { value: 'Single', label: 'Single' },
                     { value: 'Married', label: 'Married' },
                     { value: 'Divorced', label: 'Divorced' },
@@ -1227,9 +1258,10 @@ export const EmployeesPage: React.FC = () => {
                 />
                 <SelectInput
                   label="Employment Status"
-                  value={f('status') || 'Active'}
+                  value={f('status')}
                   onChange={(e) => setF('status', e.target.value as any)}
                   options={[
+                    { value: '', label: '-- Select Status --' },
                     { value: 'Active', label: 'Active' },
                     { value: 'On Leave', label: 'On Leave' },
                     { value: 'Inactive', label: 'Inactive' },
@@ -1262,6 +1294,16 @@ export const EmployeesPage: React.FC = () => {
             number={2}
             isOpen={openSections.passport}
             onToggle={() => toggleSection('passport')}
+            onClear={() =>
+              setFormData((prev) => ({
+                ...prev,
+                passportNumber: '',
+                passportPlaceOfBirth: '',
+                passportIssueCountry: '',
+                passportIssueDate: '',
+                passportExpiry: '',
+              }))
+            }
           />
           {openSections.passport && (
             <div style={{ padding: '0 4px' }}>
@@ -1309,6 +1351,19 @@ export const EmployeesPage: React.FC = () => {
             number={3}
             isOpen={openSections.visa}
             onToggle={() => toggleSection('visa')}
+            onClear={() =>
+              setFormData((prev) => ({
+                ...prev,
+                visaNumber: '',
+                visaType: '',
+                visaUidNumber: '',
+                visaFileNumber: '',
+                visaSponsor: '',
+                visaStatus: undefined,
+                visaIssueDate: '',
+                visaExpiry: '',
+              }))
+            }
           />
           {openSections.visa && (
             <div style={{ padding: '0 4px' }}>
@@ -1392,6 +1447,14 @@ export const EmployeesPage: React.FC = () => {
             number={4}
             isOpen={openSections.emiratesId}
             onToggle={() => toggleSection('emiratesId')}
+            onClear={() =>
+              setFormData((prev) => ({
+                ...prev,
+                emiratesId: '',
+                emiratesIdIssueDate: '',
+                emiratesIdExpiry: '',
+              }))
+            }
           />
           {openSections.emiratesId && (
             <div style={{ padding: '0 4px' }}>
@@ -1427,6 +1490,15 @@ export const EmployeesPage: React.FC = () => {
             number={5}
             isOpen={openSections.labourCard}
             onToggle={() => toggleSection('labourCard')}
+            onClear={() =>
+              setFormData((prev) => ({
+                ...prev,
+                labourCardNumber: '',
+                labourCardPersonalNumber: '',
+                labourCardIssueDate: '',
+                labourCardExpiry: '',
+              }))
+            }
           />
           {openSections.labourCard && (
             <div style={{ padding: '0 4px' }}>
@@ -1468,6 +1540,18 @@ export const EmployeesPage: React.FC = () => {
             number={6}
             isOpen={openSections.healthInsurance}
             onToggle={() => toggleSection('healthInsurance')}
+            onClear={() =>
+              setFormData((prev) => ({
+                ...prev,
+                healthInsuranceProvider: '',
+                healthInsurancePolicyNumber: '',
+                healthInsuranceCardNumber: '',
+                healthInsurancePlanType: '',
+                healthInsuranceStartDate: '',
+                healthInsuranceEndDate: '',
+                healthInsuranceMembers: undefined,
+              }))
+            }
           />
           {openSections.healthInsurance && (
             <div style={{ padding: '0 4px' }}>
@@ -1528,9 +1612,9 @@ export const EmployeesPage: React.FC = () => {
                 <Input
                   label="Members Covered"
                   type="number"
-                  value={String(formData.healthInsuranceMembers || 1)}
-                  onChange={(e) => setF('healthInsuranceMembers', parseInt(e.target.value) || 1)}
-                  placeholder="1"
+                  value={formData.healthInsuranceMembers !== undefined && formData.healthInsuranceMembers !== null ? String(formData.healthInsuranceMembers) : ''}
+                  onChange={(e) => setF('healthInsuranceMembers', e.target.value === '' ? undefined : parseInt(e.target.value) || undefined)}
+                  placeholder="e.g. 1"
                 />
               </div>
             </div>

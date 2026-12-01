@@ -117,8 +117,8 @@ export const CalendarPage: React.FC = () => {
     title: '',
     type: 'Passport',
     relatedTo: '',
-    issueDate: new Date().toISOString().split('T')[0],
-    expiryDate: new Date().toISOString().split('T')[0],
+    issueDate: '',
+    expiryDate: '',
     referenceNumber: '',
     notes: '',
   });
@@ -785,8 +785,8 @@ export const CalendarPage: React.FC = () => {
       title: '',
       type: 'Passport',
       relatedTo: '',
-      issueDate: new Date().toISOString().split('T')[0],
-      expiryDate: new Date().toISOString().split('T')[0],
+      issueDate: '',
+      expiryDate: '',
       referenceNumber: '',
       notes: '',
     });

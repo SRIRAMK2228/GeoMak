@@ -170,8 +170,8 @@ export const TasksPage: React.FC = () => {
   const [formData, setFormData] = useState<Partial<Task>>({
     title: '',
     description: '',
-    startDate: new Date().toISOString().split('T')[0],
-    dueDate: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
+    startDate: '',
+    dueDate: '',
   });
 
   const tabItems = useMemo(() => {
@@ -208,8 +208,8 @@ export const TasksPage: React.FC = () => {
     setFormData({
       title: '',
       description: '',
-      startDate: new Date().toISOString().split('T')[0],
-      dueDate: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
+      startDate: '',
+      dueDate: '',
     });
     setIsAddModalOpen(true);
   };
@@ -238,8 +238,8 @@ export const TasksPage: React.FC = () => {
     setIsDone(task.status === 'Completed');
     setFormData({
       ...task,
-      startDate: task.startDate || task.createdDate || new Date().toISOString().split('T')[0],
-      dueDate: task.dueDate || new Date().toISOString().split('T')[0],
+      startDate: task.startDate || task.createdDate || '',
+      dueDate: task.dueDate || '',
     });
     setIsAddModalOpen(true);
   };
@@ -294,8 +294,8 @@ export const TasksPage: React.FC = () => {
     }
 
     const finalTitle = empName ? `${baseDoc} - ${empName}` : baseDoc;
-    const taskStartDate = formData.startDate || new Date().toISOString().split('T')[0];
-    const taskDueDate = formData.dueDate || new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0];
+    const taskStartDate = formData.startDate || '';
+    const taskDueDate = formData.dueDate || '';
 
     const cleanTitle = finalTitle.trim().toLowerCase();
     const cleanEmpId = selectedEmp?.id || '';

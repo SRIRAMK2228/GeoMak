@@ -189,8 +189,8 @@ export const VisaPage: React.FC = () => {
     visaType: 'Employment Visa',
     visaNumber: '',
     sponsorEntity: 'GeoMak',
-    issueDate: new Date().toISOString().split('T')[0],
-    expiryDate: '2027-12-31',
+    issueDate: '',
+    expiryDate: '',
     status: 'Active',
   });
 
@@ -221,8 +221,8 @@ export const VisaPage: React.FC = () => {
       visaType: 'Employment Visa',
       visaNumber: `V-2026-${Math.floor(1000 + Math.random() * 9000)}`,
       sponsorEntity: 'GeoMak',
-      issueDate: new Date().toISOString().split('T')[0],
-      expiryDate: '2028-12-31',
+      issueDate: '',
+      expiryDate: '',
       status: 'Active',
     });
     setIsAddModalOpen(true);
@@ -302,8 +302,8 @@ export const VisaPage: React.FC = () => {
         employeeName: formData.employeeName.trim(),
         visaType: formData.visaType || 'Employment Visa',
         visaNumber: formData.visaNumber.trim(),
-        issueDate: formData.issueDate || new Date().toISOString().split('T')[0],
-        expiryDate: formData.expiryDate || '2028-12-31',
+        issueDate: formData.issueDate || '',
+        expiryDate: formData.expiryDate || '',
         sponsorEntity: formData.sponsorEntity || 'GeoMak',
         status: (formData.status as any) || 'Active',
       };

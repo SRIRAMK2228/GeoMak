@@ -858,8 +858,6 @@ def get_dashboard_stats(db: Session) -> schemas.DashboardStatsOut:
             emp.labour_card_expiry,
             emp.trade_license_expiry,
             emp.health_insurance_end_date,
-            emp.tenancy_end_date,
-            emp.vehicle_registration_expiry,
         ])
     for doc in documents:
         expiry_dates.append(doc.expiry_date)

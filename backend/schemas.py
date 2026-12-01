@@ -69,27 +69,7 @@ class EmployeeBase(BaseModel):
     healthInsuranceCardNumber: Optional[str] = Field(None, alias="health_insurance_card_number")
     healthInsuranceMembers: Optional[int] = Field(1, alias="health_insurance_members")
 
-    # 7. Tenancy Contract
-    tenancyContractNumber: Optional[str] = Field(None, alias="tenancy_contract_number")
-    tenancyLandlordName: Optional[str] = Field(None, alias="tenancy_landlord_name")
-    tenancyPropertyAddress: Optional[str] = Field(None, alias="tenancy_property_address")
-    tenancyStartDate: Optional[str] = Field(None, alias="tenancy_start_date")
-    tenancyEndDate: Optional[str] = Field(None, alias="tenancy_end_date")
-    tenancyEjariNumber: Optional[str] = Field(None, alias="tenancy_ejari_number")
-    tenancyAnnualRent: Optional[str] = Field(None, alias="tenancy_annual_rent")
-
-    # 8. Vehicle Fleet
-    vehiclePlateNumber: Optional[str] = Field(None, alias="vehicle_plate_number")
-    vehicleMake: Optional[str] = Field(None, alias="vehicle_make")
-    vehicleModel: Optional[str] = Field(None, alias="vehicle_model")
-    vehicleYear: Optional[str] = Field(None, alias="vehicle_year")
-    vehicleColor: Optional[str] = Field(None, alias="vehicle_color")
-    vehicleChassisNumber: Optional[str] = Field(None, alias="vehicle_chassis_number")
-    vehicleRegistrationExpiry: Optional[str] = Field(None, alias="vehicle_registration_expiry")
-    vehicleInsuranceExpiry: Optional[str] = Field(None, alias="vehicle_insurance_expiry")
-    vehicleMulkiyaNumber: Optional[str] = Field(None, alias="vehicle_mulkiya_number")
-
-    # 9. ILOE
+    # 7. ILOE
     iloeExpiry: Optional[str] = Field(None, alias="iloe_expiry")
 
     avatar: Optional[str] = None
@@ -163,27 +143,7 @@ class EmployeeUpdate(BaseModel):
     healthInsuranceCardNumber: Optional[str] = Field(None, alias="health_insurance_card_number")
     healthInsuranceMembers: Optional[int] = Field(None, alias="health_insurance_members")
 
-    # 7. Tenancy Contract
-    tenancyContractNumber: Optional[str] = Field(None, alias="tenancy_contract_number")
-    tenancyLandlordName: Optional[str] = Field(None, alias="tenancy_landlord_name")
-    tenancyPropertyAddress: Optional[str] = Field(None, alias="tenancy_property_address")
-    tenancyStartDate: Optional[str] = Field(None, alias="tenancy_start_date")
-    tenancyEndDate: Optional[str] = Field(None, alias="tenancy_end_date")
-    tenancyEjariNumber: Optional[str] = Field(None, alias="tenancy_ejari_number")
-    tenancyAnnualRent: Optional[str] = Field(None, alias="tenancy_annual_rent")
-
-    # 8. Vehicle Fleet
-    vehiclePlateNumber: Optional[str] = Field(None, alias="vehicle_plate_number")
-    vehicleMake: Optional[str] = Field(None, alias="vehicle_make")
-    vehicleModel: Optional[str] = Field(None, alias="vehicle_model")
-    vehicleYear: Optional[str] = Field(None, alias="vehicle_year")
-    vehicleColor: Optional[str] = Field(None, alias="vehicle_color")
-    vehicleChassisNumber: Optional[str] = Field(None, alias="vehicle_chassis_number")
-    vehicleRegistrationExpiry: Optional[str] = Field(None, alias="vehicle_registration_expiry")
-    vehicleInsuranceExpiry: Optional[str] = Field(None, alias="vehicle_insurance_expiry")
-    vehicleMulkiyaNumber: Optional[str] = Field(None, alias="vehicle_mulkiya_number")
-
-    # 9. ILOE
+    # 7. ILOE
     iloeExpiry: Optional[str] = Field(None, alias="iloe_expiry")
 
     avatar: Optional[str] = None

@@ -20,12 +20,13 @@ import { logActivity } from '../../utils/storage';
 import { api, setStoredAuthToken } from '../../services/api';
 
 export const ProfilePage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, updateUser } = useAuth();
 
-  // 1. Name, 2. Username, 3. Email (Non-editable, set at creation time)
+  // 1. Name, 2. Username, 3. Email (Editable)
   const [name, setName] = useState(user?.name || '');
   const [username, setUsername] = useState(user?.username || '');
   const [email, setEmail] = useState(user?.email || '');
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   // 4. Password (Editable — Requires Current Password verification)
   const [currentPassword, setCurrentPassword] = useState('');
@@ -56,6 +57,53 @@ export const ProfilePage: React.FC = () => {
       .join('')
       .substring(0, 2)
       .toUpperCase() || 'US';
+
+  const handleUpdateProfile = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setSuccessMessage(null);
+    setErrorMessage(null);
+
+    const cleanName = name.trim();
+    const cleanUsername = username.trim().toLowerCase();
+    const cleanEmail = email.trim();
+
+    if (!cleanName) {
+      setErrorMessage('Please enter your Full Name.');
+      return;
+    }
+
+    if (!cleanUsername) {
+      setErrorMessage('Please enter a Login Username.');
+      return;
+    }
+
+    if (!cleanEmail) {
+      setErrorMessage('Please enter your Corporate Email Address.');
+      return;
+    }
+
+    setIsSavingProfile(true);
+    try {
+      updateUser({
+        name: cleanName,
+        username: cleanUsername,
+        email: cleanEmail,
+      });
+      setName(cleanName);
+      setUsername(cleanUsername);
+      setEmail(cleanEmail);
+      setSuccessMessage('Profile information updated successfully!');
+      logActivity('Updated', `${cleanName} (Profile Updated)`, 'Security');
+    } catch {
+      setErrorMessage('Failed to update profile information.');
+    } finally {
+      setIsSavingProfile(false);
+    }
+
+    setTimeout(() => {
+      setSuccessMessage(null);
+    }, 5000);
+  };
 
   const handleUpdatePassword = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -208,57 +256,69 @@ export const ProfilePage: React.FC = () => {
         </div>
       </Card>
 
-      {/* Account Credentials Card (Read-Only: Name, Username, Email) */}
+      {/* Account Credentials Card (Editable: Name, Username, Email) */}
       <Card
         title="Personal & Access Information"
-        subtitle="Primary account credentials and communication email (Read-only)"
+        subtitle="Primary account credentials and communication email"
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <form onSubmit={handleUpdateProfile} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div className="responsive-form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-            {/* 1. Name (Non-editable) */}
+            {/* 1. Name */}
             <div>
               <Input
                 label="Full Name"
-                value={name || user?.name || ''}
-                disabled
-                readOnly
+                value={name}
+                onChange={(e) => setName(e.target.value)}
                 placeholder="Full Name"
+                required
               />
               <span style={{ fontSize: '11px', color: '#64748B', marginTop: '-8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <Lock size={11} style={{ color: '#94A3B8' }} /> Administrator profile name (Non-editable)
+                Administrator profile display name
               </span>
             </div>
 
-            {/* 2. Username (Non-editable) */}
+            {/* 2. Username */}
             <div>
               <Input
                 label="Login Username"
-                value={username || user?.username || ''}
-                disabled
-                readOnly
+                value={username}
+                onChange={(e) => setUsername(e.target.value.toLowerCase())}
                 placeholder="Login Username"
+                required
               />
               <span style={{ fontSize: '11px', color: '#64748B', marginTop: '-8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <Lock size={11} style={{ color: '#94A3B8' }} /> Assigned system identifier used to log in
+                Assigned system identifier used to log in
               </span>
             </div>
           </div>
 
-          {/* 3. Mail (Non-editable) */}
+          {/* 3. Mail */}
           <div>
             <Input
               label="Corporate Email Address"
               type="email"
-              value={email || user?.email || ''}
-              disabled
-              readOnly
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
               placeholder="Corporate Email Address"
+              required
             />
             <span style={{ fontSize: '11px', color: '#64748B', marginTop: '-8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <Lock size={11} style={{ color: '#94A3B8' }} /> Corporate email address (Non-editable — set during creation)
+              Corporate email address used for system access and communications
             </span>
           </div>
-        </div>
+
+          {/* Action Button */}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '4px' }}>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={isSavingProfile}
+              icon={<Save size={16} />}
+            >
+              {isSavingProfile ? 'Saving...' : 'Save Profile'}
+            </Button>
+          </div>
+        </form>
       </Card>
 
       {/* 4. Password Card (Editable) */}
