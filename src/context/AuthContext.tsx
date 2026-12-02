@@ -49,7 +49,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (res.ok && res.data?.user) {
           const savedProfile = loadFromStorage<{ username?: string; name?: string; email?: string }>(
             'prodesk_admin_profile',
-            null
+             null
           );
           const mergedUser = {
             ...res.data.user,
@@ -90,10 +90,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
     }
 
-    const savedProfile = loadFromStorage<{ username?: string; name?: string; email?: string }>(
-      'prodesk_admin_profile',
-      null
-    );
+    const savedProfile = loadFromStorage<{ username?: string; name?: string; email?: string } | null>(
+    'prodesk_admin_profile',
+    null
+   );
     const customUsername = savedProfile?.username?.toLowerCase();
     const customEmail = savedProfile?.email?.toLowerCase();
     const currentUserUsername = user?.username?.toLowerCase();
